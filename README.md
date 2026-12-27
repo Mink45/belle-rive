@@ -21,6 +21,7 @@ Les soins sont simplifiés pour le jeu : ce n'est pas une source médicale.
 ## Essais
 - `node essais/plans.js` : chaque poste de chaque pièce est accessible.
 - `sh essais/lot.sh 24 "calme normal dur"` : un robot joue plusieurs parties pour vérifier l'équilibre.
+- `node essais/gestes.js` : un doigt « oublié » par le navigateur ne bloque pas la vue.
 - `SAUVE=/tmp/p.json node essais/robot.js calme 7` puis `node essais/secousses.js /tmp/p.json` : malmène une partie pour chercher des blocages.
 
 Bibliothèque three.js et police Figtree : voir les fichiers LICENCE.

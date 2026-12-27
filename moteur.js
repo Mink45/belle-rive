@@ -129,12 +129,12 @@ class Jeu {
   construire(t, x, z, w, d, r) {
     const cout = this.cout(t, w, d); if (!this.testPiece(t, x, z, w, d, r).ok || this.S.cash < cout) return null;
     const p = { id: this.nid(), t, x, z, w, d, r, niv: 1, us: 100, q: [], po: [], n: 0, gain: 0, ne: this.S.t }; this.S.pieces.push(p); this.id.set(p.id, p);
-    this.gain(-cout, 'travaux', p); delete this.S.manque[t]; this.refaire(); this.degager(p); this.emet('bati', p); this.buts(); return p;
+    this.gain(-cout, 'travaux', p, 'neuf'); delete this.S.manque[t]; this.refaire(); this.degager(p); this.emet('bati', p); this.buts(); return p;
   }
   deplacer(p, x, z, w, d, r) {
     if (!this.testPiece(p.t, x, z, w, d, r, p.id).ok) return false;
     const c = Math.max(0, this.cout(p.t, w, d) - this.coutPiece(p)) + Math.round(PIECES[p.t].prix * .1 / 50) * 50; if (this.S.cash < c) return false;
-    this.vider(p); Object.assign(p, { x, z, w, d, r, po: [] }); this.gain(-c, 'travaux', p); this.refaire(); this.degager(p); this.emet('bati', p); return true;
+    this.vider(p); Object.assign(p, { x, z, w, d, r, po: [] }); this.gain(-c, 'travaux', p, 'depl'); this.refaire(); this.degager(p); this.emet('bati', p); return true;
   }
   vider(p) { // renvoie tout le monde dans la file
     for (const i of p.po) if (i) { const a = this.id.get(i); if (!a) continue; if (a.role) { this.liberer(a); continue; } const b = a.e === 'besoin'; a.e = 'file'; a.pp = null; a.pose = null; a.av = 0; if (!b && !p.q.includes(a.id)) p.q.unshift(a.id); }
@@ -144,7 +144,7 @@ class Jeu {
   }
   degager(p) { const o = this.lay.get(p.id).dehors; for (const a of [...this.S.pat, ...this.S.staff]) { const c = this.caseDe(a); if (this.piece[c] === p.id && a.pi !== p.id) { a.x = o[0] + .5; a.z = o[1] + .5; a.ch = []; if (a.sg) this.leverSiege(a); if (a.e === 'libre') a.tl = 0; } } }
   demolir(p) {
-    this.vider(p); const q = p.q; p.q = []; this.S.pieces = this.S.pieces.filter(a => a !== p); this.gain(Math.round(this.coutPiece(p) * .5), 'primes', p); this.id.delete(p.id); this.lay.delete(p.id); this.refaire();
+    this.vider(p); const q = p.q; p.q = []; this.S.pieces = this.S.pieces.filter(a => a !== p); this.gain(Math.round(this.coutPiece(p) * .5), 'primes', p, 'vente'); this.id.delete(p.id); this.lay.delete(p.id); this.refaire();
     for (const i of q) { const a = this.id.get(i); if (a) { a.pi = 0; this.orienter(a, p.t); } }
   }
   testObjet(t, x, z, r) {
@@ -154,17 +154,18 @@ class Jeu {
   }
   poserObjet(t, x, z, r) {
     const c = OBJETS[t].prix; if (this.S.cash < c || !this.testObjet(t, x, z, r).ok) return null;
-    const o = { id: this.nid(), t, x, z, r }; this.S.objets.push(o); this.id.set(o.id, o); this.gain(-c, 'travaux'); this.refaire(); this.emet('bati', o); return o;
+    const o = { id: this.nid(), t, x, z, r }; this.S.objets.push(o); this.id.set(o.id, o); this.gain(-c, 'travaux', null, 'objet'); this.refaire(); this.emet('bati', o); return o;
   }
-  retirerObjet(o) { for (const a of this.S.pat) if (a.sg && a.sg[0] === o.id) this.leverSiege(a); this.S.objets = this.S.objets.filter(a => a !== o); this.id.delete(o.id); this.gain(Math.round(OBJETS[o.t].prix * .5), 'primes'); this.refaire(); }
+  retirerObjet(o) { for (const a of this.S.pat) if (a.sg && a.sg[0] === o.id) this.leverSiege(a); this.S.objets = this.S.objets.filter(a => a !== o); this.id.delete(o.id); this.gain(Math.round(OBJETS[o.t].prix * .5), 'primes', null, 'vente'); this.refaire(); }
   aileOk(a) { return !this.S.ailes.includes(a.id) && AILES.some(b => this.S.ailes.includes(b.id) && ((a.x === b.x && (a.z + a.d === b.z || b.z + b.d === a.z)) || (a.z === b.z && (a.x + a.w === b.x || b.x + b.w === a.x)))); }
-  acheterAile(n) { const a = AILES[n - 1]; if (!this.aileOk(a) || this.S.niv < a.niv || this.S.cash < a.prix) return false; this.S.ailes.push(n); this.gain(-a.prix, 'travaux'); this.refaire(); this.log('bon', a.nom + ' : les travaux sont terminés', { x: a.x + a.w / 2, z: a.z + a.d / 2 }); this.emet('aile', a); this.buts(); return true; }
+  acheterAile(n) { const a = AILES[n - 1]; if (!this.aileOk(a) || this.S.niv < a.niv || this.S.cash < a.prix) return false; this.S.ailes.push(n); this.gain(-a.prix, 'travaux', null, 'aile'); this.refaire(); this.log('bon', a.nom + ' : les travaux sont terminés', { x: a.x + a.w / 2, z: a.z + a.d / 2 }); this.emet('aile', a); this.buts(); return true; }
   prixNiveau(p) { return Math.round(PIECES[p.t].prix * (p.niv === 1 ? .7 : 1.1) / 100) * 100; }
   peutNiveau(p) { const P = PIECES[p.t]; return P.t > 0 && P.staff.length && p.niv < 3 && this.fait(p.niv === 1 ? 'equip2' : 'equip3'); }
-  moderniser(p) { const c = this.prixNiveau(p); if (!this.peutNiveau(p) || this.S.cash < c) return false; this.gain(-c, 'travaux', p); p.niv++; p.us = 100; this.emet('bati', p); return true; }
+  moderniser(p) { const c = this.prixNiveau(p); if (!this.peutNiveau(p) || this.S.cash < c) return false; this.gain(-c, 'travaux', p, 'niv'); p.niv++; p.us = 100; this.emet('bati', p); return true; }
 
   // --- Argent, réputation, moral ----------------------------------------------
-  gain(v, cat, o) { this.S.cash += v; const F = this.S.fin.cours, k = v >= 0 ? F.r : F.d; k[cat] = (k[cat] || 0) + Math.abs(v); if (o && v) this.emet('argent', v, o); }
+  // cat : grande catégorie ; sous : détail affiché dans Finances (par défaut la pièce concernée, sinon « événement »)
+  gain(v, cat, o, sous) { this.S.cash += v; const F = this.S.fin.cours, k = v >= 0 ? F.r : F.d; k[cat] = (k[cat] || 0) + Math.abs(v); if (v) { const x = (F.x ||= {}), c = (x[cat] ||= {}), q = sous || o?.t || 'evt'; c[q] = (c[q] || 0) + Math.abs(v); } if (o && v) this.emet('argent', v, o); }
   rep(v) { const r = this.S.rep; this.S.rep = borne(r + (v > 0 ? .72 * v * (1.02 - r / 1000) / (1 + .25 * (this.S.niv - 1)) : v * (.45 + r / 1000)), 0, 1000); }
   moral(v) { for (const s of this.S.staff) s.mo = borne(s.mo + v, 0, 100); }
   moralMoyen() { const a = this.S.staff; return a.length ? a.reduce((t, s) => t + s.mo, 0) / a.length : 70; }
@@ -184,8 +185,13 @@ class Jeu {
   admin() { return 1200 * (this.S.niv - 1) * this.S.niv; }
   masse() { return this.S.staff.reduce((t, s) => t + s.sal, 0); }
   entretien() { return Math.round(this.S.pieces.reduce((t, p) => t + 60 + PIECES[p.t].prix * .015 * p.niv, 0) + this.S.ailes.length * 350); }
+  // Ce qui sera prélevé en fin de mois, détaillé : { catégorie: { sous-catégorie: montant } }
+  prevision() {
+    const S = this.S, act = ['consultations', 'examens', 'soins', 'urgences'].reduce((t, k) => t + (S.fin.cours.r[k] || 0), 0), bat = S.ailes.length * 350, sal = {}; for (const s of S.staff) sal[s.role] = (sal[s.role] || 0) + s.sal;
+    return { salaires: sal, consommables: { conso: Math.round(act * this.tauxConso()) }, administration: { admin: S.niv > 1 ? this.admin() : 0 }, entretien: { pieces: this.entretien() - bat, bat }, interets: { pret: Math.round((S.pret || 0) * .01) } };
+  }
   finMois() {
-    const S = this.S, act = ['consultations', 'examens', 'soins', 'urgences'].reduce((t, k) => t + (S.fin.cours.r[k] || 0), 0); this.gain(-this.masse(), 'salaires'); this.gain(-Math.round(act * this.tauxConso()), 'consommables'); if (S.niv > 1) this.gain(-this.admin(), 'administration'); this.gain(-this.entretien(), 'entretien'); if (S.pret) this.gain(-Math.round(S.pret * .01), 'interets');
+    const S = this.S, P = this.prevision(); for (const k in P) for (const q in P[k]) if (P[k][q]) this.gain(-P[k][q], k, null, q);
     const F = S.fin.cours, s = o => Math.round(Object.values(o).reduce((a, b) => a + b, 0)); S.fin.hist.push({ t: S.t, r: s(F.r), d: s(F.d), cash: Math.round(S.cash), det: F, rep: Math.round(S.rep) }); if (S.fin.hist.length > 24) S.fin.hist.shift(); S.fin.cours = neuf();
     for (const k in S.manque) if ((S.manque[k] *= .4) < 1) delete S.manque[k];
     S.rouge = S.cash < 0 ? (S.cash < -6000 * S.niv || S.rouge < 1 ? S.rouge + 1 : S.rouge) : 0;
@@ -206,18 +212,18 @@ class Jeu {
     this.garantir();
   }
   garantir() { for (const k of this.S.niv > 1 ? this.specsUtiles() : []) if (!this.S.staff.some(s => s.spec === k) && !this.S.cand.some(s => s.spec === k)) this.S.cand.push(this.genere('med', k)); this.emet('cand'); }
-  annonce() { if (this.S.cash < 500) return false; this.gain(-500, 'divers'); this.candidats(); return true; }
+  annonce() { if (this.S.cash < 500) return false; this.gain(-500, 'divers', null, 'annonce'); this.candidats(); return true; }
   recruter(i) {
-    const S = this.S, c = S.cand.find(s => s.id === i); if (!c || S.cash < ROLES[c.role].prime) return null; S.cand = S.cand.filter(s => s !== c); this.gain(-ROLES[c.role].prime, 'salaires');
+    const S = this.S, c = S.cand.find(s => s.id === i); if (!c || S.cash < ROLES[c.role].prime) return null; S.cand = S.cand.filter(s => s !== c); this.gain(-ROLES[c.role].prime, 'salaires', null, 'embauche');
     c.x = pris(ENTREE) + .5; c.z = ZE + 3; S.staff.push(c); this.id.set(c.id, c); this.aller(c, id(ENTREE[0], ZE - 2)); if (S.cand.filter(s => s.role === c.role).length < 2) S.cand.push(this.genere(c.role)); this.garantir(); this.tAff = 0; this.emet('staff'); return c;
   }
-  licencier(s, demission) { this.liberer(s); this.S.staff = this.S.staff.filter(a => a !== s); this.id.delete(s.id); if (!demission) { this.gain(-Math.round(s.sal * .5), 'salaires'); this.moral(-3); } this.emet('staff'); this.garantir(); }
+  licencier(s, demission) { this.liberer(s); this.S.staff = this.S.staff.filter(a => a !== s); this.id.delete(s.id); if (!demission) { this.gain(-Math.round(s.sal * .5), 'salaires', null, 'depart'); this.moral(-3); } this.emet('staff'); this.garantir(); }
   augmenter(s) { s.sal = Math.round(s.sal * 1.08 / 10) * 10; s.mo = borne(s.mo + 22, 0, 100); }
   liberer(s) { if (s.pp) { const p = this.id.get(s.pp[0]); if (p && p.po[s.pp[1]] === s.id) p.po[s.pp[1]] = 0; s.pp = null; } if (s.tache) s.tache = null; s.pi = 0; s.la = false; s.e = s.form ? 'libre' : 'libre'; s.pose = null; s.tl = 0; }
   vit(s) { return (.76 + .1 * s.comp) * (s.tr.includes('rapide') ? 1.15 : 1) * (s.tr.includes('lent') ? .9 : 1) * (s.en < 20 ? .7 : 1) * (.85 + s.mo / 500); }
   xp(s, v) { if (s.comp >= 5) return; s.xp += v * (s.tr.includes('curieux') ? 2 : 1); if (s.xp >= 100 * s.comp) { s.xp = 0; s.comp++; this.log('bon', s.nom + ' passe au niveau de compétence ' + s.comp, s); } }
   coutForm(s, sp) { return sp ? 3500 : 700 * s.comp; }
-  former(s, sp) { const c = this.coutForm(s, sp); if (!this.nbPieces('form') || s.form || this.S.cash < c || (!sp && s.comp >= 5)) return false; this.gain(-c, 'formation'); s.form = { sp: sp || null, av: 0, t: sp ? 80 : 45 }; this.liberer(s); return true; }
+  former(s, sp) { const c = this.coutForm(s, sp); if (!this.nbPieces('form') || s.form || this.S.cash < c || (!sp && s.comp >= 5)) return false; this.gain(-c, 'formation', null, sp ? 'spec' : 'comp'); s.form = { sp: sp || null, av: 0, t: sp ? 80 : 45 }; this.liberer(s); return true; }
   posteLibre(t, a) { let m = null, dm = 1e9; for (const p of this.S.pieces) if (p.t === t) { const L = this.lay.get(p.id); for (let i = 0; i < L.postes.length; i++) if (!p.po[i]) { const d = Math.hypot(p.x + p.w / 2 - a.x, p.z + p.d / 2 - a.z); if (d < dm) { dm = d; m = [p, i]; } break; } } return m; }
   prendre(a, p, i) { p.po[i] = a.id; a.pp = [p.id, i]; return this.aller(a, id(...this.lay.get(p.id).postes[i].c)); }
   installer(a, p, i) { const q = this.lay.get(p.id).postes[i]; a.x = q.x; a.z = q.z; a.a = q.a; a.pose = q.pose; a.py = q.y; }
@@ -295,7 +301,7 @@ class Jeu {
     }
     if (marche) return; const p = T.p && this.id.get(T.p); if (T.p && !p) { s.tache = null; return; } if (p && p.po.some(a => a)) return; // attend la fin de l'acte
     s.pose = p ? 'travail' : 'balai'; s.en = Math.max(0, s.en - dt * .35 * erg); if (p) p.rep_ = S.t; if ((T.t -= dt * this.vit(s)) > 0) return;
-    if (p) { const c = Math.round(40 + PIECES[p.t].prix * .008); p.us = 100; this.gain(-c, 'entretien', p); this.xp(s, 14); } else { delete S.sale[T.c]; this.xp(s, 3); this.emet('sale'); } s.tache = null; s.pose = null;
+    if (p) { const c = Math.round(40 + PIECES[p.t].prix * .008); p.us = 100; this.gain(-c, 'entretien', p, 'repar'); this.xp(s, 14); } else { delete S.sale[T.c]; this.xp(s, 3); this.emet('sale'); } s.tache = null; s.pose = null;
   }
   couloir(a, r) { for (let i = 0; i < 14; i++) { const x = Math.floor(a.x + alea(-r, r)), z = Math.floor(a.z + alea(-r, r)); if (x < 0 || z < 0 || x >= W || z >= H) continue; const c = id(x, z); if (this.own[c] && !this.piece[c] && !this.plein[c]) return c; } return -1; }
 
@@ -401,7 +407,7 @@ class Jeu {
   }
   pasBesoin(p, dt, marche) {
     if (marche) return; if (p.pp && !p.pose) { const r = this.id.get(p.pp[0]); if (r) this.installer(p, r, p.pp[1]); } if ((p.tq -= dt) > 0) return;
-    if (p.bs === 'wc') p.wc = 0; else { p.soif = 0; p.pat = Math.min(100, p.pat + (p.bs === 'cafe' ? 22 : 8)); const v = p.bs === 'cafe' ? PIECES.cafe.tarif : OBJETS.distrib.tarif; this.gain(v, 'boutique', p); }
+    if (p.bs === 'wc') p.wc = 0; else { p.soif = 0; p.pat = Math.min(100, p.pat + (p.bs === 'cafe' ? 22 : 8)); const v = p.bs === 'cafe' ? PIECES.cafe.tarif : OBJETS.distrib.tarif; this.gain(v, 'boutique', p, p.bs === 'cafe' ? 'cafe' : 'distrib'); }
     if (p.pp) this.sortir(p); p.e = 'file'; const r = this.id.get(p.pi); if (r) this.attendre(p, r);
   }
   avance(a, dt, v) { // déplacement le long du chemin ; vrai tant que ça marche
@@ -434,7 +440,7 @@ class Jeu {
   lancer(k) { if (!this.rechOk(k)) return false; this.S.rech.cours = k; this.tAff = 0; return true; }
   chercher(v) { const q = this.S.rech; if (!q.cours) return; q.av[q.cours] = (q.av[q.cours] || 0) + v; if (q.av[q.cours] < RECHERCHES[q.cours].cout) return; const k = q.cours; q.faits.push(k); q.cours = null; this.log('bon', 'Recherche terminée : ' + RECHERCHES[k].nom); this.rep(8); this.garantir(); this.emet('trouve', k); this.buts(); }
   debitRech() { let v = 0; for (const s of this.S.staff) if (s.pi && s.la && this.id.get(s.pi).t === 'rech') v += this.vit(s) * .62 * (1 + .1 * (this.id.get(s.pi).niv - 1)); return v; }
-  buts() { const S = this.S; if (S.fini) return; const n = NIVEAUX[S.niv - 1]; if (!n.but.every(b => { const [a, t] = b.f(this); return a >= t; })) return; this.gain(n.prime, 'primes'); this.rep(12); if (n.fin) S.fini = true; else { S.niv++; } this.garantir(); this.emet('niveau', n); }
+  buts() { const S = this.S; if (S.fini) return; const n = NIVEAUX[S.niv - 1]; if (!n.but.every(b => { const [a, t] = b.f(this); return a >= t; })) return; this.gain(n.prime, 'primes', null, 'certif'); this.rep(12); if (n.fin) S.fini = true; else { S.niv++; } this.garantir(); this.emet('niveau', n); }
   repondre(i) { // choix d'un événement ou d'un plan blanc
     const S = this.S, A = S.att; if (!A) return ''; S.att = null;
     if (A.type === 'ev') { const c = EVENEMENTS.find(e => e.id === A.id).ch[i]; return c.f(this) || c.s; }
@@ -449,7 +455,7 @@ class Jeu {
   }
   suiviPlan(p, ok) { const P = this.S.plan; if (!P) return; if (ok) P.ok++; else P.ko++; if (P.ok + P.ko >= P.n) this.finPlan(); }
   finPlan() {
-    const S = this.S, P = S.plan; S.plan = null; for (const p of S.pat) p.plan = false; const q = P.ok / P.n, ok = q >= .75; if (ok) { const v = Math.round(P.prime * q); this.gain(v, 'primes'); this.rep(10 + P.n); S.st.plansOk++; P.recu = v; } else { this.rep(-10); S.st.plansKo++; }
+    const S = this.S, P = S.plan; S.plan = null; for (const p of S.pat) p.plan = false; const q = P.ok / P.n, ok = q >= .75; if (ok) { const v = Math.round(P.prime * q); this.gain(v, 'primes', null, 'plan'); this.rep(10 + P.n); S.st.plansOk++; P.recu = v; } else { this.rep(-10); S.st.plansKo++; }
     this.emet('finplan', P, ok); this.buts();
   }
   pas(dt) {
