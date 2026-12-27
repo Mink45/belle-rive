@@ -21,10 +21,19 @@ function plan(t, w, d) {
   };
   const console_ = p => { it('pupitre', .5, .5, 0, [0, 0, 1, 1]); st(0, 0, 1, 2); it('vitre', 1, 1, 1); if (p) it('vitre', 1, 2, 1); };
   switch (t) {
-    case 'accueil':
-      for (let i = 0; i < Math.floor((w - 1) / 2); i++) { it('comptoir', 2 * i + 1, 1.5, 0, [2 * i, 1, 2, 1]); st(0, 2 * i, 0, 0, 'assis', 2 * i + 1, .55); po(2 * i, 2, 2 * i + 1, 2.45, 2, 'debout'); }
-      if (w === 4) it('plantep', 2.5, 1.5, 0, [2, 1, 1, 1]);
+    case 'accueil': { // en ligne (2 de profondeur), dos à dos (3) ou en îlot (4) ; l'agent est derrière, le patient devant
+      const tr = d > w, A = Math.max(w, d), B = Math.min(w, d); // plus profond que large : même dessin, tourné
+      const guichet = (X, Z, q) => {
+        if (tr) { [X, Z] = [Z, X]; q = [1, 0, 3, 2][q]; }
+        const f = [[0, 1], [1, 0], [0, -1], [-1, 0]][q], h = q % 2 === 0, c = v => [Math.floor(X + v * f[0] - (h ? .5 : 0)), Math.floor(Z + v * f[1] - (h ? 0 : .5))], a = c(-.95), b = c(.95);
+        it('comptoir', X, Z, q, h ? [X - 1, Z - .5, 2, 1] : [X - .5, Z - 1, 1, 2]); st(0, a[0], a[1], q, 'assis', X - .95 * f[0], Z - .95 * f[1]); po(b[0], b[1], X + .95 * f[0], Z + .95 * f[1], (q + 2) % 4, 'debout');
+      };
+      if (B === 2) { for (let i = 0; i < Math.floor((A - 1) / 2); i++) guichet(2 * i + 1, 1.5, 0); if (A % 2 === 0) it('plantep', A - 1.5, 1.5, 0, [A - 2, 1, 1, 1]); }
+      else if (B === 3) { for (let i = 0; i < Math.floor((A - 1) / 2); i++) guichet(2 * i + 2, 2.5, 0); for (let i = 0; i < Math.floor(A / 2); i++) guichet(2 * i + 1, .5, 2); }
+      else if (A === 4) { guichet(3, 3.5, 0); guichet(1, .5, 2); guichet(3.5, 1, 1); guichet(.5, 3, 3); }
+      else { const o = A % 2; for (let i = 0; i < Math.floor(A / 2); i++) { guichet(2 * i + 1 + o, 3.5, 0); guichet(2 * i + 1 + o, .5, 2); } if (o) guichet(.5, 2, 3); }
       break;
+    }
     case 'consult':
       L.porte = 0; it('bureau', 2, 1.5, 0, [1, 1, 2, 1]); st(0, 1, 0, 0, 'assis', 2, .6); it('chaise', 2, 2.5, 2); po(1, 2, 2, 2.5, 2, 'assis');
       if (w >= 4) { it('divan', w - .5, 1, 0, [w - 1, 0, 1, 2]); plante(w - 1, d - 1); } else it('etagere', 2.62, .3, 0);

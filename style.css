@@ -132,3 +132,5 @@ body.ouvert #dock,body.ouvert #conseil{left:calc((100% - min(400px,50%))/2)}body
 @media(max-width:699px) and (orientation:portrait){#cas{top:calc(var(--t) + 116px);width:164px}}
 @media(min-width:700px),(orientation:landscape){body.ouvert #cas{right:calc(min(400px,50%) + 10px)}}
 @media(max-height:520px){#cas{width:190px;padding:7px 11px;gap:4px}#plan:not([hidden])+#cas{margin-top:78px}}
+.formes{display:grid;grid-template-columns:repeat(4,1fr);margin:0;gap:7px}.formes button{padding:6px 2px;line-height:1.15;font-size:14px}.formes small{display:block;font-size:12.5px;opacity:.8;margin-top:2px}
+@media(max-height:520px){#pose .formes{grid-column:1/-1;grid-row:3}}

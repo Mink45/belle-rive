@@ -45,7 +45,7 @@ const TRAITS = {
 
 // staff : par = une personne pour N postes. t = durée de l'acte (s). min/max = [largeur, profondeur].
 const PIECES = {
-  accueil: { nom: 'Accueil', cat: 'base', prix: 1500, min: [3, 2], max: [5, 2], ouvert: 1, t: 2.6, tarif: 0, staff: [{ r: 'acc', par: 1 }], niv: 1, coul: 0x2f6f8f, d: 'Enregistre les patients et les oriente. Un guichet par agent.' },
+  accueil: { nom: 'Accueil', cat: 'base', prix: 1500, min: [3, 2], max: [6, 4], ouvert: 1, t: 2.6, tarif: 0, staff: [{ r: 'acc', par: 1 }], niv: 1, coul: 0x2f6f8f, d: 'Enregistre les patients et les oriente. En ligne contre un mur, ou en carré au milieu du hall. Un guichet par agent.' },
   consult: { nom: 'Consultation', cat: 'base', prix: 4000, min: [3, 3], max: [5, 5], t: 7.5, tarif: 190, staff: [{ r: 'med', par: 1 }], niv: 1, coul: 0x3f8fc4, d: 'Le médecin examine le patient et pose un premier diagnostic.' },
   pharma: { nom: 'Pharmacie', cat: 'soin', prix: 4500, min: [3, 3], max: [5, 4], t: 4.5, tarif: 170, staff: [{ r: 'inf', par: 1 }], niv: 1, coul: 0x3aa76d, d: 'Délivre les traitements médicamenteux.' },
   soins: { nom: 'Salle de soins', cat: 'soin', prix: 5500, min: [3, 3], max: [6, 5], t: 8, tarif: 280, staff: [{ r: 'inf', par: 2 }], niv: 1, coul: 0x35a39b, d: 'Pansements, sutures, attelles, aérosols. Plus grande, elle accueille plus de lits.' },

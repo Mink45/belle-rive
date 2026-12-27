@@ -124,7 +124,7 @@ class Jeu {
       if (acc.has(c)) return { err: 'Bloque une porte ou l’entrée' };
     }
     const L = R.PLANS.poser(t, x, z, w, d, r);
-    for (const s of PIECES[t].ouvert ? L.postes.map(p => p.c) : [L.dehors]) { const c = s[0] >= 0 && s[1] >= 0 && s[0] < W && s[1] < H ? id(...s) : -1; if (c < 0 || !this.own[c]) return { err: 'La porte donne dehors' }; if ((this.piece[c] && this.piece[c] !== sauf) || (this.plein[c] && this.piece[c] !== sauf)) return { err: 'La porte est bouchée' }; }
+    for (const s of PIECES[t].ouvert ? L.postes.map(p => p.c) : [L.dehors]) { const c = s[0] >= 0 && s[1] >= 0 && s[0] < W && s[1] < H ? id(...s) : -1; if (c < 0 || !this.own[c]) return { err: PIECES[t].ouvert ? 'Un guichet donne dehors' : 'La porte donne dehors' }; if ((this.piece[c] && this.piece[c] !== sauf) || (this.plein[c] && this.piece[c] !== sauf)) return { err: PIECES[t].ouvert ? 'Il faut une case libre devant chaque guichet' : 'La porte est bouchée' }; }
     if (!this.verifier({ p: { id: sauf || 65000, t, x, z, w, d, r, po: [], q: [] } }, sauf)) return { err: 'Couperait un passage' };
     return { ok: 1 };
   }
