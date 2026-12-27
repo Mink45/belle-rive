@@ -166,12 +166,12 @@ const RECHERCHES = {
   neuro: { nom: 'Neurovasculaire', br: 'Spécialités', cout: 950, niv: 4, pre: ['scanner', 'reeducation'], d: 'AVC et sclérose en plaques.' },
   dossier: { nom: 'Dossier informatisé', br: 'Organisation', cout: 150, niv: 2, pre: [], d: 'Accueil et consultations 25 % plus rapides.' },
   hygiene: { nom: 'Protocole d’hygiène', br: 'Organisation', cout: 200, niv: 2, pre: [], d: 'Deux fois moins de saleté et d’infections.' },
-  equip2: { nom: 'Équipement niveau 2', br: 'Organisation', cout: 300, niv: 3, pre: ['dossier'], d: 'Permet de moderniser les pièces : plus rapides, plus fiables.' },
+  equip2: { nom: 'Équipement niveau 2', br: 'Organisation', cout: 300, niv: 3, pre: ['dossier'], d: 'Permet de moderniser les pièces : plus rapides, plus fiables, une option de plus.' },
   ergonomie: { nom: 'Qualité de vie au travail', br: 'Organisation', cout: 320, niv: 3, pre: ['hygiene'], d: 'Le personnel se fatigue 30 % moins vite.' },
   samu: { nom: 'Régulation SAMU', br: 'Organisation', cout: 420, niv: 3, pre: ['dossier'], d: 'Patients d’urgence plus stables à l’arrivée, plans blancs 40 % plus longs.' },
   predictif: { nom: 'Maintenance prédictive', br: 'Organisation', cout: 480, niv: 4, pre: ['equip2'], d: 'Les machines s’usent deux fois moins vite.' },
   ambulatoire: { nom: 'Chirurgie ambulatoire', br: 'Organisation', cout: 700, niv: 4, pre: ['chirurgie', 'equip2'], d: 'Hospitalisations 35 % plus courtes.' },
-  equip3: { nom: 'Équipement niveau 3', br: 'Organisation', cout: 1000, niv: 5, pre: ['equip2', 'predictif'], d: 'Le meilleur matériel disponible.' },
+  equip3: { nom: 'Équipement niveau 3', br: 'Organisation', cout: 1000, niv: 5, pre: ['equip2', 'predictif'], d: 'Le meilleur matériel disponible, et une troisième option par pièce.' },
 };
 
 // Certifications. f(G) renvoie [fait, total].
@@ -275,5 +275,14 @@ const MODES = {
   normal: { nom: 'Équilibré', d: 'L’expérience conseillée.', cash: 65000, pat: 1, grav: 1, rev: 1 },
   dur: { nom: 'Exigeant', d: 'Chaque euro et chaque minute comptent.', cash: 48000, pat: 1.25, grav: 1.25, rev: .92 },
 };
-R.D = { JOUR, MOIS, LARG, PROF, AILES, ENTREE, ZE, ROLES, SPECS, TRAITS, PIECES, CATS, OBJETS, MALADIES, RECHERCHES, NIVEAUX, PLANS, EVENEMENTS, PRENOMS, NOMS, SAISONS, MOISN, MODES };
+// Options d'équipement : autant par pièce que son niveau. prix = part du prix de la pièce. v = vitesse, us = usure, plus/moins = textes de la fiche.
+const EUR = v => Math.round(v).toLocaleString('fr-FR') + ' €';
+const OPTIONS = {
+  vite: { nom: 'Cadence rapide', ic: 'eclair', coul: 0xb97a0e, prix: .3, v: 1.2, us: 1.5, plus: () => 'Actes 20 % plus rapides', moins: P => P.mach ? 'S’use 50 % plus vite' : 'Patients un peu moins satisfaits' },
+  robuste: { nom: 'Matériel robuste', ic: 'outil', coul: 0x5d6a72, prix: .15, v: 1, us: .33, plus: () => 'Usure et pannes divisées par trois', moins: () => 'N’accélère pas les actes' },
+  precis: { nom: 'Haute précision', ic: 'oeil', coul: 0x2f7fb5, prix: .3, v: .95, us: 1, plus: P => (P.cat === 'soin' ? 'Moins d’échecs de soin' : 'Diagnostic nettement plus sûr') + ', meilleure réputation', moins: () => 'Actes 5 % plus lents' },
+  confort: { nom: 'Confort', ic: 'coeur', coul: 0xc05a78, prix: .3, v: 1, us: 1, plus: P => P.tarif ? 'Actes facturés 8 % de plus, patients plus satisfaits' : 'Patients plus satisfaits', moins: P => 'Entretien : ' + EUR(P.prix * .07) + ' de plus par mois' },
+  econome: { nom: 'Équipement économe', ic: 'euro', coul: 0x3a8a52, prix: .3, v: 1, us: 1, plus: () => 'Matériel 15 % moins cher, entretien divisé par deux', moins: () => 'N’améliore pas les soins' },
+};
+R.D = { OPTIONS, JOUR, MOIS, LARG, PROF, AILES, ENTREE, ZE, ROLES, SPECS, TRAITS, PIECES, CATS, OBJETS, MALADIES, RECHERCHES, NIVEAUX, PLANS, EVENEMENTS, PRENOMS, NOMS, SAISONS, MOISN, MODES };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,6 +10,7 @@ Trois parties possibles, sauvegardées sur l'appareil. Le menu donne un code pou
 
 ## Contenu
 26 pièces, 54 maladies (dont 14 urgences), 23 recherches, 9 ailes, 6 certifications, plans blancs, saisons et événements à choix. Trois niveaux de difficulté.
+Cinq options d’équipement (rapide, robuste, précise, confortable, économe) : autant par pièce que son niveau, visibles sur la porte.
 Les soins sont simplifiés pour le jeu : ce n'est pas une source médicale.
 
 ## Fichiers
@@ -21,6 +22,7 @@ Les soins sont simplifiés pour le jeu : ce n'est pas une source médicale.
 ## Essais
 - `node essais/plans.js` : chaque poste de chaque pièce est accessible.
 - `sh essais/lot.sh 24 "calme normal dur"` : un robot joue plusieurs parties pour vérifier l'équilibre.
+- `node essais/options.js partie.json` : mesure l’effet de chaque option sur un même hôpital.
 - `node essais/gestes.js` : un doigt « oublié » par le navigateur ne bloque pas la vue.
 - `SAUVE=/tmp/p.json node essais/robot.js calme 7` puis `node essais/secousses.js /tmp/p.json` : malmène une partie pour chercher des blocages.
 
