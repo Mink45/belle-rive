@@ -25,7 +25,7 @@ const SCENARIOS = [
     sit: ['Aucun banc, aucune salle de repos', 'Personnel épuisé et trop peu nombreux', 'Mauvaise réputation'],
     niv: 2, t: 5 * MOIS, cash: 78000, rep: 160, ailes: [1], mois: [7, 11], etat: { mo: 38, us: 55, sale: 26, sat: 34 },
     pieces: [['accueil', 27, 30, 3, 2, 0], ['consult', 35, 31, 3, 4, 3], ['consult', 20, 32, 4, 3, 2], ['pharma', 20, 27, 3, 4, 1], ['soins', 20, 21, 5, 4, 0], ['labo', 26, 21, 4, 4, 0], ['radio', 31, 21, 5, 4, 0], ['wc', 37, 21, 3, 3, 0]], objets: [], staff: [['acc', 1, 0, 1], ['med', 2, 0, 2], ['inf', 3, 0, 2]],
-    but: [satis(78), { t: 'Ramener l’attente moyenne sous 3 jours', f: G => { const a = G.S.st.attente / 12; return [a < 3 && dep(G, 'gueris') > 30 ? 1 : 0, 1, a.toFixed(1).replace('.', ',') + ' j']; } }, but('Ouvrir les urgences', 1, G => nb(G, 'sau'), 'sau'), gueris(150), rep(320)] },
+    but: [satis(78), { t: 'Ramener l’attente moyenne par file sous 3 jours', f: G => { const a = G.S.st.attente / 12; return [a < 3 && dep(G, 'gueris') > 30 ? 1 : 0, 1, a.toFixed(1).replace('.', ',') + ' j']; } }, but('Ouvrir les urgences', 1, G => nb(G, 'sau'), 'sau'), gueris(150), rep(320)] },
   { id: 'col', nom: 'Hôpital du Col', titre: 'L’hôpital de montagne', lieu: 'Station de sports d’hiver', ic: 'helico', coul: 0x2a3f66,
     d: 'La saison commence. Les pistes sont pleines, les routes verglacées, et l’hôpital n’a pas encore de quoi aller chercher les blessés.',
     sit: ['Trois fois plus de fractures qu’ailleurs', 'Pas encore de service d’ambulances', 'Des hivers très chargés'],

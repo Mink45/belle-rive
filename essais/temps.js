@@ -1,0 +1,15 @@
+// Temps d'attente : suivi par patient et moyennes affichées. node essais/temps.js partie.json|poste [dossier] [largeur] [hauteur]
+const { lancer } = require('./photo.js'), fs = require('fs'), src = process.argv[2], dos = process.argv[3], L = +process.argv[4] || 390, H = +process.argv[5] || 844;
+(async () => {
+  const { p, err, fin } = await lancer([L, H]); let ko = 0; const dit = (ok, t) => { console.log(ok ? 'ok ' : 'KO ', t); if (!ok) ko++; }, photo = async (n, y) => { if (!dos) return; await p.evaluate(y => { window.IMG = 3; if (y) document.querySelector('.corps').scrollTop = y; }, y || 0); await p.waitForTimeout(600); await p.screenshot({ path: `${dos}/tps${L}${n}.png` }); };
+  const r = await p.evaluate(j => {
+    const v = VUE(), rr = v.r.render.bind(v.r); v.r.render = (a, b) => { if (window.IMG) { rr(a, b); IMG--; } }; const G = j[0] === '{' ? new MOTEUR.Jeu(JSON.parse(j)) : CARRIERE.ouvrir(j), S = G.S; S.cash = 2e5; let faux = 0, vus = 0; const mem = new Map(), finis = new Set();
+    for (let i = 0; i < 6600; i++) { if (S.att) G.repondre(1); G.pas(.1); if (i % 10) continue; for (const p of S.pat) { if (['file', 'entre', 'besoin'].includes(p.e)) mem.set(p.id, (mem.get(p.id) || 0) + 1); else if (p.e === 'part' && p.ne > S.t - i * .1 && !p.urg && !finis.has(p.id)) { finis.add(p.id); vus++; if (Math.abs(G.attendu(p) - (mem.get(p.id) || 0)) > 6) faux++; } } }
+    S.att = null; ACTIONS.demarrer(S, 'k3'); ACTIONS.fermer(); ACTIONS.vitesse(0); return { faux, vus, w: S.st.w }; }, /\.json$/.test(src) ? fs.readFileSync(src, 'utf8') : src);
+  dit(r.vus > 10 && !r.faux, `${r.vus} patients suivis, ${r.faux} écart avec un comptage à part`); dit(r.w.p && r.w.p.consult && r.w.p.total, 'moyennes gardées pour le mois dernier');
+  await p.waitForTimeout(300); await p.click('#dock [data-k=patients]'); await p.waitForTimeout(300); dit((await p.innerText('.corps')).includes('Avant le diagnostic'), 'tableau des moyennes'); console.log('   ', (await p.innerText('.tatt')).replace(/\n+/g, ' | ')); await photo('a');
+  await p.click('[data-o=att]'); await p.waitForTimeout(300); const y = await p.evaluate(() => { const h = [...document.querySelectorAll('.corps h3')].find(e => /plus longtemps/.test(e.textContent)); return h ? h.offsetTop - 200 : 0; }); await photo('b', y);
+  await p.click('.ligne[data-a^=pat]'); await p.waitForTimeout(500); const t = (await p.innerText('#feuille')).replace(/\n+/g, ' | '); dit(/depuis [\d,]+ [hj]/.test(t) && t.includes('Attente totale'), 'fiche : ' + t.slice(0, 330)); await photo('c'); await photo('d', 300);
+  const s = await p.evaluate(() => { const G = new MOTEUR.Jeu(JSON.parse(JEU.sauver())); for (const q of G.S.pat) { delete q.w; delete q.da; } delete G.S.st.w; for (let i = 0; i < 300; i++) { G.S.att = null; G.pas(.1); } return G.S.pat.every(q => G.attendu(q) >= 0) && !!G.S.st.w; }); dit(s, 'une ancienne sauvegarde repart sans erreur');
+  dit(!err.length, 'aucune erreur ' + err.join(' ')); await fin(); process.exit(ko ? 1 : 0);
+})().catch(e => { console.log('ERR', e.message.slice(0, 500)); process.exit(1); });

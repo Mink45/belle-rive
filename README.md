@@ -35,6 +35,7 @@ Les soins sont simplifiés pour le jeu : ce n'est pas une source médicale.
 - `node essais/accueil.js` : les formes de l'accueil et leurs guichets.
 - `node essais/attente.js mid.json` : l'onglet Attente (une partie enregistrée ou un poste de la carrière).
 - `node essais/ecran.js` : le jeu remplit l'écran quand il est lancé depuis l'icône, même si iOS annonce une page trop courte.
+- `node essais/temps.js mid.json` : les temps d'attente par patient, comparés à un comptage à part.
 - `node essais/meubles.js` : déplacer un meuble depuis sa fiche.
 - `node essais/gestes.js` : un doigt « oublié » par le navigateur ne bloque pas la vue.
 - `SAUVE=/tmp/p.json node essais/robot.js calme 7` puis `node essais/secousses.js /tmp/p.json` (ou le nom d’un poste) : malmène une partie pour chercher des blocages.
