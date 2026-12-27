@@ -1,6 +1,6 @@
 // Ce que rapporte le SMUR à un même hôpital : node essais/smur.js partie.json [mois] [répétitions] [flottes]
 // Une flotte : 0, ou des modèles séparés par +, « secours+transport+hirondelle ». GROS=0 : sans grandes interventions.
-require('../donnees.js'); require('../plans.js'); require('../moteur.js'); require('../smur.js');
+require('../donnees.js'); require('../plans.js'); require('../moteur.js'); require('../smur.js'); require('../critique.js');
 const t = require('fs').readFileSync(process.argv[2], 'utf8'), mois = +process.argv[3] || 4, rep = +process.argv[4] || 3, fl = (process.argv[5] || '0,secours,secours+transport,secours+hirondelle').split(',');
 const joue = k => {
   const G = new MOTEUR.Jeu(JSON.parse(t)), S = G.S; S.att = S.plan = null; S.proch.ev = S.proch.plan = 1e12; S.cash = 1e7; if (!G.fait('heliporte')) S.rech.faits.push('heliporte'); S.smur = null; S.niv = Math.max(S.niv, 3); const c0 = S.cash;

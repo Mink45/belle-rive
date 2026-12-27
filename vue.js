@@ -143,7 +143,7 @@ class Vue {
       if (a.e === 'repos' && !marche) this.bulle('fatigue', a.x, 1.75, a.z); else if (a.tache && a.tache.p && !marche) this.bulle('outil', a.x, 1.95, a.z);
     }
     for (const a of S.pat) {
-      const l = this.look(a), marche = !!(a.gl || (a.ch && a.ch.length)), roule = (a.urg || a.couche) && (a.e === 'file' || a.e === 'entre' || a.e === 'quai'), o = { ...l, marche }; if (a.e === 'mort' && S.t - a.fin > 4) continue;
+      const l = this.look(a), marche = !!(a.gl || (a.ch && a.ch.length)), roule = (a.urg || a.couche) && (a.e === 'file' || a.e === 'entre' || a.e === 'quai' || a.e === 'crit' || (a.e === 'part' && a.couche)), o = { ...l, marche }; if (a.e === 'mort' && S.t - a.fin > 4) continue;
       if (a.pose === 'lit' || a.pose === 'relax' || roule) { o.c = { ...l.c, haut: blouse, bras: l.c.peau }; o.jupe = 0; }
       if (roule) { o.marche = false; o.couche = 1; const pp = a.pose; a.pose = null; a.py = .62; const va = a.va_; this.corps(a, o, dt); a.pose = pp; const y = a.va_ ?? va ?? 0; this.b.makeRotationY(y); this.b.setPosition(a.x, 0, a.z); this.poser('chaiser', this.b, l.c.blanc); if (marche) { const s = this._sec ||= {}; const q = { x: a.x - Math.sin(y) * 1.15, z: a.z - Math.cos(y) * 1.15, a: y, va_: y, ph_: a.phs_ || 0, ch_: a.ch_ + 5, pose: null }; this.corps(q, { ...this.look({ ch_: a.ch_ + 5, role: 0, f: a.ch_ % 2 }), marche: true, c: this._cs ||= { peau: coul(PEAU[1]), chev: coul(CHEV[1]), haut: coul(0xffffff), bras: coul(0xd9402f), bas: coul(0x2f4b8f), blanc: coul(0xffffff) } }, dt); a.phs_ = q.ph_; } }
       else { if (a.e === 'part' && a.bebe) o.bebe = 1; this.corps(a, o, dt); }

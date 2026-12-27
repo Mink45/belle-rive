@@ -107,6 +107,11 @@ Object.assign(Jeu.prototype, {
   materiel(v, k) { const c = this.prixMateriel(v, k); if (v.eq.includes(k) || v.eq.length >= this.modele(v).ne || !this.materielsDe(v).includes(k) || this.S.cash < c) return false; this.gain(-c, 'travaux', null, 'smur'); v.eq.push(k); this.emet('bati', v); return true; },
   retirerMateriel(v, k) { if (!v.eq.includes(k)) return false; v.eq = v.eq.filter(a => a !== k); this.gain(Math.round(this.prixMateriel(v, k) * .5), 'primes', null, 'vente'); return true; },
   vendreVehicule(v) { if (v.e !== 'base') return false; const q = this.S.smur; this.gain(this.valeurVehicule(v), 'primes', null, 'vente'); q.veh = q.veh.filter(a => a !== v); this.emet('smur'); return true; },
+  repSmur(v) { const S = this.S, r = S.rep, q = S.smur; this.rep(v); q.rep = (q.rep || 0) + S.rep - r; }, // ce que le service d'ambulances apporte à la réputation
+  bilanSmur() { // chaque mois, la ville juge la qualité des secours : peu d'appels manqués, patients en bon état
+    const q = this.S.smur; if (!q) return; const a = q.mois0 || { prim: 0, rates: 0, sante: 0 }, n = q.st.prim - a.prim, m = q.st.rates - a.rates; q.mois0 = { prim: q.st.prim, rates: q.st.rates, sante: q.st.sante };
+    if (n > 2) { const part = n / (n + m), etat = (q.st.sante - a.sante) / n / 100, v = borne((part * .6 + etat * .4 - .35) * 34, 0, 16) * Math.min(1, n / 7); this.repSmur(v); } q.repm = q.rep || 0; q.rep = 0; this.emet('bilansmur', q.repm);
+  },
   equipages() { const q = this.S.smur; return q ? q.veh.reduce((t, v) => t + this.modele(v).mois, 0) : 0; },
   refaireSmur() { // le garage occupe le trottoir : on écarte les passants avant de recalculer les chemins
     for (const a of [...this.S.pat, ...this.S.staff]) if (a.z >= 37 && a.x < 20) { a.z = 36.5; } this.refaire(); this.emet('smur'); this.emet('bati', null);
@@ -186,7 +191,7 @@ Object.assign(Jeu.prototype, {
     else if (v.e === 'aller') { if (!G) a.s = Math.max(14, a.s - (a.k === 'sort' ? 0 : perte(a)) * md * dt); if (fin) { if (G) this.charger(v); else { if (a.k === 'prim') q.st.delai += S.t - a.t; } this.phase(v, 'place', this.dureeSoin(v, a)); if (G && !a.vic.length) this.renvoyer(v); this.emet('place', v); } }
     else if (v.e === 'place') {
       const k = dt / v.d; a.q = Math.min(1, a.q + k); for (const x of bord) { const soin = this.soinDe(v, x), lent = !G && this.presse(v, x); x.s = Math.min(98, x.s + k * (G ? 20 : 26) * soin * (lent ? .35 : 1) - (lent ? perte(x) * md * dt : 0)); }
-      if (fin) { if (a.k === 'sort') { this.gain(this.forfait(v, a), 'secours', null, 'sort'); this.rep(1.1); v.n++; q.st.n++; q.st.sort++; this.renvoyer(v); } else this.retour(v); }
+      if (fin) { if (a.k === 'sort') { this.gain(this.forfait(v, a), 'secours', null, 'sort'); if (a.crit) this.critArrivee(a.crit); else this.repSmur(2.6); v.n++; q.st.n++; q.st.sort++; this.renvoyer(v); } else this.retour(v); }
     }
     else if (v.e === 'pma') { if (!q.gros) this.renvoyer(v); }
     else if (v.e === 'retour') { if (!v.vide) for (const x of bord) x.s = Math.max(10, x.s - perte(x) * md * (1 - .75 * a.q * Math.min(1, this.soinDe(v, x))) * dt); if (fin) { if (v.vide) this.phase(v, 'remise', 4); else this.deposer(v); } }
@@ -196,7 +201,7 @@ Object.assign(Jeu.prototype, {
   renvoyer(v) { v.vide = 1; this.retour(v); },
   quai(v, i = 0) { return v.t === 'hel' ? v.pl ? { x: -5.4, z: 36.5 + i * .3 } : { x: 1, z: 38.4 - i * .9 } : { x: 37.6 + v.pl * 3, z: 39.4 - i * .95 }; }, // où le brancard descend
   deposer(v) {
-    const q = this.S.smur, a = v.c, G = a.k === 'gros'; this.phase(v, 'depot', DEPOT); v.n++; q.st.n++; this.rep(G ? .3 : a.k === 'sec' ? .6 : .3 + .6 * a.q * this.modele(v).soin);
+    const q = this.S.smur, a = v.c, G = a.k === 'gros'; this.phase(v, 'depot', DEPOT); v.n++; q.st.n++; this.repSmur(G ? 1 : a.k === 'sec' ? 2.2 : 1 + (a.vif ? .8 : 0) + 1.8 * a.q * Math.min(1, this.soinDe(v, a)));
     (G ? a.vic : [a]).forEach((x, i) => {
       const o = this.quai(v, i), M = MALADIES[x.m], direct = a.k === 'sec' && !M.urg; if (!G) { q.st[a.k]++; if (a.k === 'prim') q.st.sante += x.s; } this.gain(this.forfait(v, a), 'secours', { x: o.x, z: o.z }, G ? 'gros' : a.k);
       if (G) x.e = 'hop'; this.arrivee(x.m, !direct, false, { x: o.x, z: o.z, sante: x.s, stabq: a.q * Math.min(1, this.soinDe(v, x)), pre: (a.k === 'sec' ? 45 : 0) + (v.eq.includes('echo') ? 20 : 0), smur: v.t, sm: a.k, vip: v.eq.includes('bilan') ? 1 : 0, age: x.age, f: x.f, ...(G ? { gros: x.id } : {}), ...(direct ? { couche: 1, cert: 100 } : {}) });
@@ -233,7 +238,7 @@ Object.assign(Jeu.prototype, {
   suiviGros(p, ok) { const g = this.S.smur && this.S.smur.gros, x = g && g.vic.find(x => x.id === p.gros); if (x && x.e === 'hop') x.e = ok ? 'sauve' : 'perdu'; },
   finGros() {
     const S = this.S, q = S.smur, g = q.gros, c = e => g.vic.filter(x => x.e === e).length, ok = c('sauve') + c('hop'), part = ok / g.n, r = part >= .7 ? 2 : part >= .4 ? 1 : 0, prime = [0, .5, 1][r] * g.prime; q.gros = null; q.st.gros++; if (r) q.st.grosok++;
-    for (const v of q.veh) if (v.e === 'pma') this.renvoyer(v); if (prime) this.gain(prime, 'primes', null, 'gros'); this.rep([-6, 6, 17][r]); this.emet('grosfin', { nom: g.nom, n: g.n, ok, perdus: c('perdu'), autres: c('autre'), prime, r });
+    for (const v of q.veh) if (v.e === 'pma') this.renvoyer(v); if (prime) this.gain(prime, 'primes', null, 'gros'); this.repSmur([-6, 12, 30][r]); this.emet('grosfin', { nom: g.nom, n: g.n, ok, perdus: c('perdu'), autres: c('autre'), prime, r });
   },
 
   // --- Hélistation : le SAMU régional confie des cas graves, et une partie des victimes d'un plan blanc.
@@ -247,5 +252,5 @@ Object.assign(Jeu.prototype, {
   },
   visite(m, plan) { const q = this.S.smur; if (!q || !q.heli || q.vis) return false; q.vis = { m, plan, t0: this.S.t, ok: 0 }; this.emet('helico'); return true; },
 });
-R.SMUR = { HOP, LIEUX, MOTIFS, SOURCES, GROS, VEHICULES, MATERIEL, BASE, PLACES, HELI, ATTENTE, POSE, DEPOT, REMISE };
+R.SMUR = { HOP, LIEUX, MOTIFS, SOURCES, CIBLES, GROS, VEHICULES, MATERIEL, BASE, PLACES, HELI, ATTENTE, POSE, DEPOT, REMISE };
 })(typeof window !== 'undefined' ? window : globalThis);
