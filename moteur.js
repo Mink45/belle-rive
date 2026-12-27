@@ -275,6 +275,37 @@ class Jeu {
       if (best.pi) { const k = best.pi + ':' + best.ri; ici.set(k, ici.get(k) - 1); } this.liberer(best); best.pi = m.p.id; best.ri = m.i; best.e = 'poste'; best.la = false; best.sp = -1; const k = m.p.id + ':' + m.i; ici.set(k, (ici.get(k) || 0) + 1); this.placer(best, m.p);
     }
   }
+  // --- Effectifs : a-t-on assez de monde ? Moyennes glissantes sur environ deux semaines, par métier et par spécialité obligatoire.
+  // S.eff.k[métier] = [postes vides alors que des patients attendent, au travail, en pause ou formation, sans patient, tâches en retard (technique)]
+  mesurer() {
+    const S = this.S, E = S.eff ||= { t: S.t, d: 0, k: {} }, dt = Math.min(2, S.t - E.t); if (dt <= 0) return; E.t = S.t; E.d += dt; const a = Math.min(1, dt / Math.min(E.d, 14 * JOUR)), v = { med: [0, 0, 0, 0, 0], inf: [0, 0, 0, 0, 0], acc: [0, 0, 0, 0, 0], tec: [0, 0, 0, 0, 0] }, la = new Map();
+    for (const s of S.staff) if (s.pi) { const k = s.pi + ':' + s.ri; la.set(k, (la.get(k) || 0) + 1); }
+    for (const p of S.pieces) {
+      const P = PIECES[p.t]; if (!P.staff.length || (P.mach && p.us <= 0)) continue; const act = p.t === 'rech' ? !!S.rech.cours : p.q.length > 0 || p.po.some(x => x), b = p.t === 'rech' ? [1] : this.besoin(p); p.mq ||= P.staff.map(() => 0);
+      P.staff.forEach((r, i) => { const k = r.spec ? 'med:' + r.spec : r.r, m = act ? Math.max(0, b[i] - (la.get(p.id + ':' + i) || 0)) : 0; (v[k] ||= [0, 0, 0, 0, 0])[0] += m; p.mq[i] += (m - p.mq[i]) * a; });
+    }
+    let brut = 0; for (const p of S.pieces) if (PIECES[p.t].mach && p.us < 58) brut += p.us <= 0 ? 3 : 1; for (const c in S.sale) brut += .25; v.tec[4] = brut;
+    for (const s of S.staff) {
+      const p = s.pi && this.id.get(s.pi), i = s.form || s.e === 'repos' ? 2 : s.role === 'tec' ? (s.tache ? 1 : 3) : p && (p.t === 'rech' ? S.rech.cours : p.q.length || p.po.some(x => x)) ? 1 : 3;
+      v[s.role][i]++; const k = 'med:' + s.spec; if (s.spec && v[k]) v[k][i]++;
+    }
+    for (const k in E.k) if (!v[k]) delete E.k[k]; for (const k in v) {
+      const e = E.k[k], n = v[k][1] + v[k][2] + v[k][3]; if (!e) { E.k[k] = v[k]; continue; } let d = n - e[1] - e[2] - e[3]; // une arrivée ou un départ compte tout de suite, sans attendre deux semaines
+      if (d > .01) { e[0] = Math.max(0, e[0] - d); e[3] += d; if (k === 'tec') e[4] /= 1 + d; } else if (d < -.01) for (const i of [3, 1, 2]) { const r = Math.min(e[i], -d); e[i] -= r; d += r; } for (let i = 0; i < 5; i++) e[i] += (v[k][i] - e[i]) * a;
+    }
+  }
+  effectifs() { // verdict par métier : manque (à recruter), juste, bien, large (du monde en trop)
+    const S = this.S, E = S.eff, l = []; if (!E) return l; for (const k in E.k) {
+      const [r, spec] = k.split(':'), n = S.staff.filter(s => s.role === r && (!spec || s.spec === spec)).length, [m, tra, pau, lib, ret] = E.k[k], b = p => PIECES[p.t].staff.findIndex(q => q.r === r && (q.spec || undefined) === spec), pc = S.pieces.filter(p => b(p) >= 0); let nb = 0, etat = 'bien'; const net = m - .05 * lib; // les relèves laissent un poste vide un instant, même avec du monde libre
+      if (r !== 'tec' && !pc.length && !n) continue;
+      if (!n) { if (r !== 'tec' || S.niv > 1 || S.st.gueris > 5 || ret > 4) nb = Math.max(1, Math.round(m)); else continue; } else if (E.d < 3 * JOUR) etat = 'mesure';
+      else if (r === 'tec') { if (tra > (tra + lib) * .8 && ret > 1.5 * n + 1) nb = ret > 8 * n ? 2 : 1; else if (tra > (tra + lib) * .75) etat = 'juste'; }
+      else if (net >= .3 || (net >= .15 && m >= .15 * (m + tra))) nb = Math.max(1, Math.round(m * 1.25)); else if (net >= .08) etat = 'juste';
+      const trop = Math.floor(lib - 1 - .15 * n); if (nb) etat = 'manque'; else if (etat === 'bien' && !spec && trop >= 2) etat = 'large';
+      l.push({ k, r, spec, n, m, tra, pau, lib, ret, nb, trop, etat, ou: nb ? pc.filter(p => p.mq && p.mq[b(p)] > .08).sort((x, y) => y.mq[b(y)] - x.mq[b(x)]).slice(0, 3) : [] });
+    }
+    const o = ['med', 'inf', 'acc', 'tec']; return l.sort((x, y) => o.indexOf(x.r) - o.indexOf(y.r) || !!x.spec - !!y.spec || x.k.localeCompare(y.k));
+  }
   placer(s, p) { // choisit une place de travail libre, près d'un patient si possible
     const L = this.lay.get(p.id), pl = L.staff[s.ri]; const occ = new Set(this.S.staff.filter(a => a !== s && a.pi === p.id && a.ri === s.ri).map(a => a.sp)); let l = []; for (let i = 0; i < pl.length; i++) if (!occ.has(i)) l.push(i); if (!l.length) l = pl.map((_, i) => i);
     const u = l.filter(i => p.po[i]); const i = u.length ? pris(u) : l.includes(s.sp) ? s.sp : l[0]; if (i === s.sp && s.la) return; s.sp = i; s.la = false; s.tp = alea(5, 11); if (!this.aller(s, id(...pl[i].c))) this.liberer(s);
@@ -528,7 +559,7 @@ class Jeu {
   }
   pas(dt) {
     const S = this.S; if (S.att) return; S.t += dt; this._hyg = this._hyg === undefined || (this._th = (this._th || 0) - dt) < 0 ? (this._th = 2, this.hygiene()) : this._hyg;
-    if ((this.tAff -= dt) <= 0) { this.tAff = .5; this.affecter(); }
+    if ((this.tAff -= dt) <= 0) { this.tAff = .5; this.affecter(); this.mesurer(); }
     for (const s of [...S.staff]) this.pasStaff(s, dt); for (const r of S.pieces) this.pasPiece(r, dt); for (const p of [...S.pat]) this.pasPatient(p, dt);
     let sorti = false; for (const p of S.pat) if (p.e === 'sorti') { this.quitterFile(p); this.id.delete(p.id); sorti = true; } if (sorti) S.pat = S.pat.filter(p => p.e !== 'sorti');
     const v = this.debitRech(); if (v) this.chercher(v * dt); const q = S.proch;
@@ -545,9 +576,9 @@ class Jeu {
   }
   // Ce qui mérite l'attention du joueur, par ordre d'importance.
   conseils() {
-    const S = this.S, l = [], nb = r => S.staff.filter(s => s.role === r).length, aj = (p, t, go) => l.push({ p, t, go });
+    const S = this.S, l = [], ef = this.effectifs(), nb = r => S.staff.filter(s => s.role === r).length, aj = (p, t, go) => l.push({ p, t, go });
     for (const r of S.pieces) if (PIECES[r.t].mach && r.us <= 0) aj(95, PIECES[r.t].nom + ' en panne' + (nb('tec') ? '' : ' : recrutez un agent technique'), nb('tec') ? { piece: r.id } : { staff: 'tec' });
-    const vus = new Set(); for (const r of S.pieces) { const P = PIECES[r.t]; P.staff.forEach((q, i) => { const k = q.r + (q.spec || ''); if (vus.has(k) || S.staff.some(s => s.pi === r.id && s.ri === i)) return; if (r.t === 'rech' && !S.rech.cours && S.staff.some(s => s.spec === 'rch')) return; const dispo = S.staff.filter(s => s.role === q.r && (!q.spec || s.spec === q.spec)); if (dispo.length && !(r.q.length > 2)) return; vus.add(k); aj(dispo.length ? 60 : 90, P.nom + (dispo.length ? ' : équipe débordée, recrutez ' : ' : il manque ') + (q.spec ? 'un·e ' + SPECS[q.spec].nom.toLowerCase() : { med: 'un médecin', inf: 'un·e infirmier·ère', acc: 'un agent d’accueil' }[q.r]), { staff: q.r }); }); }
+    const vus = new Set(); for (const r of S.pieces) { const P = PIECES[r.t]; P.staff.forEach((q, i) => { const k = q.r + (q.spec || ''); if (vus.has(k) || S.staff.some(s => s.pi === r.id && s.ri === i)) return; if (r.t === 'rech' && !S.rech.cours && S.staff.some(s => s.spec === 'rch')) return; const dispo = S.staff.filter(s => s.role === q.r && (!q.spec || s.spec === q.spec)); const eq = ef.find(e => e.k === (q.spec ? 'med:' + q.spec : q.r)); if (dispo.length && !(eq && eq.etat !== 'mesure' ? eq.etat === 'manque' : r.q.length > 2)) return; vus.add(k); aj(dispo.length ? 60 : 90, P.nom + (dispo.length ? ' : équipe débordée, recrutez ' : ' : il manque ') + (q.spec ? 'un·e ' + SPECS[q.spec].nom.toLowerCase() : { med: 'un médecin', inf: 'un·e infirmier·ère', acc: 'un agent d’accueil' }[q.r]), { staff: q.r }); }); }
     if (S.niv > 1 || S.st.gueris > 5) { if (!nb('tec')) aj(50, 'Personne pour nettoyer et réparer', { staff: 'tec' }); if (!this.nbPieces('wc')) aj(45, 'Les patients réclament des toilettes', { batir: 'wc' }); if (!this.nbPieces('repos')) aj(48, 'Le personnel n’a pas de salle de repos', { batir: 'repos' }); if (S.objets.filter(o => o.t === 'banc').length < 2) aj(40, 'Ajoutez des bancs près des files d’attente', { batir: 'banc' }); if (!S.objets.some(o => o.t === 'distrib')) aj(28, 'Rien à boire pour les patients', { batir: 'distrib' }); }
     for (const t in S.manque) if (S.manque[t] >= 2 && PIECES[t] && this.debloque(t) && !this.nbPieces(t)) aj(55 + Math.min(20, S.manque[t]), PIECES[t].nom + ' : ' + Math.floor(S.manque[t]) + ' patients transférés faute de salle', { batir: t });
     for (const r of S.pieces) if (r.q.length > 5 + this.lay.get(r.id).n) aj(52 + r.q.length, 'Longue file : ' + PIECES[r.t].nom.toLowerCase() + ', ' + r.q.length + ' en attente', { piece: r.id });
