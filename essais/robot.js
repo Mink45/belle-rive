@@ -1,5 +1,5 @@
 // Un joueur automatique, pour régler l'équilibre : node essais/robot.js [mode] [mois] [parties]
-require('../donnees.js'); require('../plans.js'); require('../moteur.js');
+require('../donnees.js'); require('../plans.js'); require('../moteur.js'); require('../smur.js');
 const { PIECES, RECHERCHES, AILES, OBJETS, MOIS } = D;
 const mode = process.argv[2] || 'normal', mois = +process.argv[3] || 36, parties = +process.argv[4] || 1, bavard = parties === 1;
 function placer(G, t, gw, gd) {
@@ -42,13 +42,17 @@ function jouer() {
     if (S.objets.length < S.pieces.length * 2 && ok(1500)) { const p = S.pieces[Math.floor(Math.random() * S.pieces.length)]; if (!PIECES[p.t].ouvert) objet(G, ['banc', 'banc', 'plante', 'distrib', 'poubelle'][Math.floor(Math.random() * 5)], p); }
     // options d'équipement : OPT=0 pour jouer sans, OPT=confort,econome pour en imposer
     if (process.env.OPT !== '0' && ok(9000)) for (const p of S.pieces) { const l = G.optionsDe(p.t).filter(k => G.peutOption(p, k) && (!process.env.OPT || process.env.OPT.split(',').includes(k))); if (!l.length || !p.n) continue; const file = p.q.length / G.lay.get(p.id).n > 3; G.equiper(p, l.sort((a, b) => (b === 'vite' && file) - (a === 'vite' && file) || Math.random() - .5)[0]); break; }
+    // service d'ambulances : SMUR=0 pour jouer sans
+    if (process.env.SMUR !== '0' && G.nbPieces('sau')) { const q = S.smur, V = SMUR.VEHICULES; if (!q) { if (ok(60000)) G.acheterBase(); } else { q.auto = true;
+      if (ok(45000) && G.peutVehicule('amb')) G.acheterVehicule('amb'); else if (ok(90000) && q.places < Math.min(4, S.niv - 1)) G.acheterPlace(); else if (ok(130000) && !q.heli) G.acheterHeli(); else if (ok(330000) && G.peutVehicule('hel')) G.acheterVehicule('hel');
+      if (ok(90000)) for (const v of q.veh) { const k = Object.keys(SMUR.MATERIEL).find(k => !v.eq.includes(k)); if (k) { G.materiel(v, k); break; } const m = V[v.t][v.mod]; if (m && ok(m.prix + 80000) && G.ameliorer(v)) break; } } }
     if (ok(15000)) for (const p of S.pieces) if (G.peutNiveau(p)) { G.moderniser(p); break; }
     if (ok(30000) && S.pret === 0 && Math.random() < .02) for (const s of S.staff) if (s.mo < 40) G.augmenter(s);
   }
   J.ms = Date.now() - T0; const f = S.fin.hist;
   if (bavard) { for (const h of f) console.log(String(Math.round(h.t / MOIS)).padStart(3), 'recettes', String(h.r).padStart(7), 'dépenses', String(h.d).padStart(7), 'caisse', String(h.cash).padStart(8), 'rép', h.rep);
     console.log('actes', JSON.stringify(S.st.actes)); console.log('manque', JSON.stringify(S.manque), 'transf', JSON.stringify(S.transf)); console.log('pièces', S.pieces.map(p => p.t + (p.us < 40 ? '!' : '') + ':' + p.q.length).join(' ')); console.log('staff', S.staff.length, 'moral', G.moralMoyen() | 0, 'hyg', G.hygiene(), 'énergie', S.staff.map(s => s.en | 0).join(',')); console.log(G.conseils().slice(0, 6).map(c => c.t)); console.log('état patients', S.pat.reduce((o, p) => (o[p.e] = (o[p.e] || 0) + 1, o), {})); }
-  console.log(JSON.stringify({ mode, mois: +(S.t / MOIS).toFixed(1), niv: S.niv, fini: S.fini, passages: J.niv, cash: S.cash | 0, pire: J.pire | 0, rep: S.rep | 0, gueris: S.st.gueris, morts: S.st.morts, partis: S.st.partis, echecs: S.st.echecs, transf: S.st.transf, urg: S.st.urgOk, plans: S.st.plansOk + '/' + (S.st.plansOk + S.st.plansKo), rech: S.rech.faits.length, opt: S.pieces.reduce((n, p) => n + (p.opt || []).length, 0), ailes: S.ailes.length, pieces: S.pieces.length, staff: S.staff.length, attente: S.st.attente | 0, maxpat: J.max, faillite: J.faillite, ms: J.ms }));
+  console.log(JSON.stringify({ mode, mois: +(S.t / MOIS).toFixed(1), niv: S.niv, fini: S.fini, passages: J.niv, cash: S.cash | 0, pire: J.pire | 0, rep: S.rep | 0, gueris: S.st.gueris, morts: S.st.morts, partis: S.st.partis, echecs: S.st.echecs, transf: S.st.transf, urg: S.st.urgOk, smur: S.smur ? [S.smur.veh.length, S.smur.st.n, S.smur.st.trans] : 0, plans: S.st.plansOk + '/' + (S.st.plansOk + S.st.plansKo), rech: S.rech.faits.length, opt: S.pieces.reduce((n, p) => n + (p.opt || []).length, 0), ailes: S.ailes.length, pieces: S.pieces.length, staff: S.staff.length, attente: S.st.attente | 0, maxpat: J.max, faillite: J.faillite, ms: J.ms }));
   if (process.env.SAUVE) require('fs').writeFileSync(process.env.SAUVE, G.sauver());
   const t = G.sauver(), G2 = new MOTEUR.Jeu(JSON.parse(t)); for (let i = 0; i < 200; i++) { if (G2.S.att) G2.repondre(1); G2.pas(.1); } return J;
 }

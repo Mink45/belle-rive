@@ -9,13 +9,15 @@ Jeu de gestion d'hôpital en 3D pour iPhone, iPad et ordinateur, dans l'esprit d
 Trois parties possibles, sauvegardées sur l'appareil. Le menu donne un code pour en copier une ailleurs.
 
 ## Contenu
-26 pièces, 54 maladies (dont 14 urgences), 23 recherches, 9 ailes, 6 certifications, plans blancs, saisons et événements à choix. Trois niveaux de difficulté.
+26 pièces, 54 maladies (dont 14 urgences), 24 recherches, 9 ailes, 6 certifications, plans blancs, saisons et événements à choix. Trois niveaux de difficulté.
 Cinq options d’équipement (rapide, robuste, précise, confortable, économe) : autant par pièce que son niveau, visibles sur la porte.
+Service d’ambulances : appels sur la carte de la ville, régulation à la main ou automatique, 4 places de garage, 3 modèles d’ambulance, 2 hélicoptères, matériel embarqué, hélistation ouverte aux transferts, brouillard.
 Les soins sont simplifiés pour le jeu : ce n'est pas une source médicale.
 
 ## Fichiers
 - `donnees.js` : tout le contenu et les réglages (prix, durées, maladies, recherches, objectifs, événements).
 - `plans.js` : aménagement automatique des pièces. `moteur.js` : règles, sans affichage.
+- `smur.js` (règles), `smur-vue.js` (3D), `smur-jeu.js` (carte et panneau) : service d’ambulances.
 - `modeles.js`, `vue.js` : modèles et affichage 3D. `jeu.js`, `style.css`, `icones.js`, `son.js` : interface.
 - `sw.js` : fonctionnement hors ligne. **Changer `VERSION` à chaque mise à jour du jeu.**
 
@@ -23,6 +25,7 @@ Les soins sont simplifiés pour le jeu : ce n'est pas une source médicale.
 - `node essais/plans.js` : chaque poste de chaque pièce est accessible.
 - `sh essais/lot.sh 24 "calme normal dur"` : un robot joue plusieurs parties pour vérifier l'équilibre.
 - `node essais/options.js partie.json` : mesure l’effet de chaque option sur un même hôpital.
+- `node essais/smur.js partie.json 4 6 0,1,2m2,1h` : ce que rapporte une flotte à un même hôpital (2 ambulances modèle 2, 1 ambulance et l’hélicoptère…). `SMUR=0` fait jouer le robot sans ambulances.
 - `node essais/gestes.js` : un doigt « oublié » par le navigateur ne bloque pas la vue.
 - `SAUVE=/tmp/p.json node essais/robot.js calme 7` puis `node essais/secousses.js /tmp/p.json` : malmène une partie pour chercher des blocages.
 
