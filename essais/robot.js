@@ -1,0 +1,53 @@
+// Un joueur automatique, pour régler l'équilibre : node essais/robot.js [mode] [mois] [parties]
+require('../donnees.js'); require('../plans.js'); require('../moteur.js');
+const { PIECES, RECHERCHES, AILES, OBJETS, MOIS } = D;
+const mode = process.argv[2] || 'normal', mois = +process.argv[3] || 36, parties = +process.argv[4] || 1, bavard = parties === 1;
+function placer(G, t, gw, gd) {
+  const P = PIECES[t], w0 = Math.min(P.max[0], gw || P.min[0]), d0 = Math.min(P.max[1], gd || P.min[1]);
+  if (G.S.cash < G.cout(t, w0, d0) * 1.1) return null; const l = [];
+  for (const n of G.S.ailes) { const a = AILES[n - 1]; for (let r = 0; r < 4; r++) { const w = r % 2 ? d0 : w0, d = r % 2 ? w0 : d0; for (let z = a.z; z <= a.z + a.d - d; z++) for (let x = a.x; x <= a.x + a.w - w; x++) {
+    // colle les pièces aux murs et entre elles, garde des couloirs de 2
+    let s = 0; for (let i = -1; i <= w; i++) for (const zz of [z - 1, z + d]) { const c = MOTEUR.id(x + i, zz); if (zz < 0 || !G.own[c] || G.piece[c]) s++; } for (let i = 0; i < d; i++) for (const xx of [x - 1, x + w]) { const c = MOTEUR.id(xx, z + i); if (!G.own[c] || G.piece[c]) s++; }
+    l.push([s / (w + d) + Math.random() * .2, x, z, w, d, r]); } } }
+  l.sort((a, b) => b[0] - a[0]); let e = 0;
+  for (const [, x, z, w, d, r] of l) { const q = G.testPiece(t, x, z, w, d, r); if (q.ok) return G.construire(t, x, z, w, d, r); if (q.err === 'Couperait un passage' && ++e > 25) break; }
+  return null;
+}
+function objet(G, t, pres) { for (let i = 0; i < 60; i++) { const L = G.lay.get(pres.id), o = L.dehors, x = o[0] + Math.floor(Math.random() * 7) - 3, z = o[1] + Math.floor(Math.random() * 7) - 3, r = Math.floor(Math.random() * 4); if (G.testObjet(t, x, z, r).ok) return G.poserObjet(t, x, z, r); } }
+function embaucher(G, role, spec) { let c = G.S.cand.filter(s => s.role === role && (spec ? s.spec === spec : true)).sort((a, b) => (spec ? 0 : (a.spec ? 1 : 0) - (b.spec ? 1 : 0)) || b.comp - a.comp)[0]; if (!c) return null; return G.recruter(c.id); }
+function jouer() {
+  const G = new MOTEUR.Jeu(MOTEUR.creer(mode)), S = G.S, J = { niv: [], pire: 1e9, n: 0 }; let plein = 0;
+  G.on('niveau', () => J.niv.push((S.t / MOIS).toFixed(1))); G.on('attente', () => J.n++);
+  const nb = (r, k) => S.staff.filter(s => s.role === r && (!k || s.spec === k)).length;
+  for (const t of ['accueil', 'consult', 'pharma', 'soins']) placer(G, t); for (const r of ['acc', 'med', 'inf', 'inf']) embaucher(G, r); for (let i = 0; i < 3; i++) objet(G, 'banc', S.pieces[1]);
+  const T0 = Date.now(); let tb = 0;
+  while (S.t < mois * MOIS) {
+    if (S.att) { if (S.att.type === 'faillite') { J.faillite = (S.t / MOIS).toFixed(1); break; } G.repondre(S.att.type === 'plan' ? 0 : Math.random() < .5 ? 0 : 1); }
+    G.pas(.1); J.pire = Math.min(J.pire, S.cash); J.max = Math.max(J.max || 0, S.pat.length); if ((tb -= .1) > 0) continue; tb = 5;
+    const marge = G.masse() * .9 + G.entretien() + G.admin(), ok = v => S.cash - v > marge * (S.niv > 1 ? 1 : .3);
+    if (!S.rech.cours) { const l = Object.keys(RECHERCHES).filter(k => G.rechOk(k)).sort((a, b) => RECHERCHES[a].cout - RECHERCHES[b].cout); if (l.length && G.nbPieces('rech')) G.lancer(l[0]); }
+    // bâtir ce qui manque
+    const veut = ['wc', 'repos', 'labo', 'radio', 'platre', 'rech', 'sau', 'hospi', 'cardio', 'psy', 'echo', 'bloc', 'kine', 'scan', 'mater', 'dialyse', 'cafe', 'form', 'cathe', 'rea', 'irm', 'onco'].filter(t => G.debloque(t) && !G.nbPieces(t));
+    if (S.st.gueris > 5 && nb('tec') < 1 + Math.floor(S.pieces.length / 9) && ok(2000)) embaucher(G, 'tec');
+    let fait = false;
+    const qc = S.pieces.filter(p => p.t === 'consult'), qn = qc.reduce((n, p) => n + p.q.length, 0); if (qn > 9 * qc.length && nb('med') > qc.length - 1 && S.cash > 9000 + G.masse() && qc.length < 1 + S.st.gueris / 60 && qc.length < 8) { if (placer(G, 'consult')) { embaucher(G, 'med'); fait = true; } else plein++; }
+    if (!fait) for (const t of veut) { if (S.t < 1.2 * MOIS && !['wc', 'repos'].includes(t)) continue; if (!ok(PIECES[t].prix * 1.2 + 3000)) break; const P = PIECES[t]; if (placer(G, t, P.min[0] + (['hospi', 'sau', 'rea', 'dialyse', 'onco', 'mater', 'rech'].includes(t) ? 2 : 0), P.min[1])) { fait = true; break; } plein++; }
+    const sat = S.pieces.map(r => [r.q.length / G.lay.get(r.id).n, r]).filter(a => a[0] > 7 && a[1].t !== 'rech' && a[1].t !== 'consult').sort((a, b) => b[0] - a[0])[0];
+    if (!fait && sat && ok(PIECES[sat[1].t].prix * 1.3 + 4000)) { const tx = sat[1].tx, P = PIECES[sat[1].t]; if (tx > .4) { if (!placer(G, sat[1].t, P.min[0] + 1)) plein++; } }
+    if (plein > 3) { const a = AILES.filter(a => G.aileOk(a) && a.niv <= S.niv).sort((a, b) => a.prix - b.prix)[0]; if (a && ok(a.prix)) { G.acheterAile(a.id); plein = 0; } }
+    if (S.niv === 3 && S.ailes.length < 2 && ok(32000)) G.acheterAile(2); if (S.niv >= 5 && S.ailes.length < 6) { const a = AILES.filter(a => G.aileOk(a) && a.niv <= S.niv).sort((a, b) => a.prix - b.prix)[0]; if (a && ok(a.prix)) G.acheterAile(a.id); }
+    // recruter selon les conseils
+    const c = G.conseils().find(c => c.go.staff); if (c && ok(6000)) { const m = /un·e (\S+)/.exec(c.t), k = m && Object.keys(D.SPECS).find(k => D.SPECS[k].nom.toLowerCase().startsWith(m[1])); embaucher(G, c.go.staff, k); }
+    for (const [r, f] of [['med', 1.15], ['inf', 1.2]]) { const post = S.pieces.reduce((n, p) => n + G.besoin(p).reduce((a, b, i) => a + (PIECES[p.t].staff[i].r === r && p.t !== 'rech' && (p.q.length || p.po.some(x => x)) ? b : 0), 0), 0); if (nb(r) < post * f && ok(9000) && G.masse() < 1.05 * (S.fin.hist.length ? S.fin.hist.at(-1).r : 1e9)) embaucher(G, r); }
+    if (S.objets.length < S.pieces.length * 2 && ok(1500)) { const p = S.pieces[Math.floor(Math.random() * S.pieces.length)]; if (!PIECES[p.t].ouvert) objet(G, ['banc', 'banc', 'plante', 'distrib', 'poubelle'][Math.floor(Math.random() * 5)], p); }
+    if (ok(15000)) for (const p of S.pieces) if (G.peutNiveau(p)) { G.moderniser(p); break; }
+    if (ok(30000) && S.pret === 0 && Math.random() < .02) for (const s of S.staff) if (s.mo < 40) G.augmenter(s);
+  }
+  J.ms = Date.now() - T0; const f = S.fin.hist;
+  if (bavard) { for (const h of f) console.log(String(Math.round(h.t / MOIS)).padStart(3), 'recettes', String(h.r).padStart(7), 'dépenses', String(h.d).padStart(7), 'caisse', String(h.cash).padStart(8), 'rép', h.rep);
+    console.log('actes', JSON.stringify(S.st.actes)); console.log('manque', JSON.stringify(S.manque), 'transf', JSON.stringify(S.transf)); console.log('pièces', S.pieces.map(p => p.t + (p.us < 40 ? '!' : '') + ':' + p.q.length).join(' ')); console.log('staff', S.staff.length, 'moral', G.moralMoyen() | 0, 'hyg', G.hygiene(), 'énergie', S.staff.map(s => s.en | 0).join(',')); console.log(G.conseils().slice(0, 6).map(c => c.t)); console.log('état patients', S.pat.reduce((o, p) => (o[p.e] = (o[p.e] || 0) + 1, o), {})); }
+  console.log(JSON.stringify({ mode, mois: +(S.t / MOIS).toFixed(1), niv: S.niv, fini: S.fini, passages: J.niv, cash: S.cash | 0, pire: J.pire | 0, rep: S.rep | 0, gueris: S.st.gueris, morts: S.st.morts, partis: S.st.partis, echecs: S.st.echecs, transf: S.st.transf, urg: S.st.urgOk, plans: S.st.plansOk + '/' + (S.st.plansOk + S.st.plansKo), rech: S.rech.faits.length, ailes: S.ailes.length, pieces: S.pieces.length, staff: S.staff.length, attente: S.st.attente | 0, maxpat: J.max, faillite: J.faillite, ms: J.ms }));
+  if (process.env.SAUVE) require('fs').writeFileSync(process.env.SAUVE, G.sauver());
+  const t = G.sauver(), G2 = new MOTEUR.Jeu(JSON.parse(t)); for (let i = 0; i < 200; i++) { if (G2.S.att) G2.repondre(1); G2.pas(.1); } return J;
+}
+for (let i = 0; i < parties; i++) jouer();

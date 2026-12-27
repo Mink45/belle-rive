@@ -1,0 +1,26 @@
+# Belle-Rive
+
+Jeu de gestion d'hôpital en 3D pour iPhone, iPad et ordinateur, dans l'esprit des classiques du genre, en plus réaliste. On construit, on recrute, on soigne, on cherche, on s'agrandit et on répond aux urgences.
+
+## Jouer
+- **iPhone, iPad** : ouvrir la page GitHub Pages du dépôt dans **Safari**, puis Partager → « Sur l'écran d'accueil ». Le jeu marche ensuite sans internet.
+- **Ordinateur** : ouvrir la même page. Flèches pour se déplacer, molette pour zoomer, clic droit pour tourner, espace pour la pause.
+
+Trois parties possibles, sauvegardées sur l'appareil. Le menu donne un code pour en copier une ailleurs.
+
+## Contenu
+26 pièces, 54 maladies (dont 14 urgences), 23 recherches, 9 ailes, 6 certifications, plans blancs, saisons et événements à choix. Trois niveaux de difficulté.
+Les soins sont simplifiés pour le jeu : ce n'est pas une source médicale.
+
+## Fichiers
+- `donnees.js` : tout le contenu et les réglages (prix, durées, maladies, recherches, objectifs, événements).
+- `plans.js` : aménagement automatique des pièces. `moteur.js` : règles, sans affichage.
+- `modeles.js`, `vue.js` : modèles et affichage 3D. `jeu.js`, `style.css`, `icones.js`, `son.js` : interface.
+- `sw.js` : fonctionnement hors ligne. **Changer `VERSION` à chaque mise à jour du jeu.**
+
+## Essais
+- `node essais/plans.js` : chaque poste de chaque pièce est accessible.
+- `sh essais/lot.sh 24 "calme normal dur"` : un robot joue plusieurs parties pour vérifier l'équilibre.
+- `SAUVE=/tmp/p.json node essais/robot.js calme 7` puis `node essais/secousses.js /tmp/p.json` : malmène une partie pour chercher des blocages.
+
+Bibliothèque three.js et police Figtree : voir les fichiers LICENCE.
