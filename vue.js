@@ -140,7 +140,7 @@ class Vue {
     for (const a of S.staff) {
       const l = this.look(a), marche = !!(a.ch && a.ch.length), p = a.pi && G.id.get(a.pi); let o = { ...l, marche, trav: a.pose === 'travail' || (a.pose === 'assis' && a.e === 'poste') || a.pose === 'balai' };
       if (p && a.la && (p.t === 'bloc' || p.t === 'cathe')) { o.c = { ...l.c, haut: bloc.haut, bras: bloc.haut, bas: bloc.haut, chev: bloc.chev }; o.coif = 'charlotte'; o.steth = 0; } this.corps(a, o, dt);
-      if (a.e === 'repos' && !marche) this.bulle('fatigue', a.x, 1.75, a.z); else if (a.tache && a.tache.p && !marche) this.bulle('outil', a.x, 1.95, a.z);
+      if (a.e === 'repos' && !marche && !(a.pp && G.id.get(a.pp[0])?.t === 'cafe')) this.bulle('fatigue', a.x, 1.75, a.z); else if (a.tache && a.tache.p && !marche) this.bulle('outil', a.x, 1.95, a.z);
     }
     for (const a of S.pat) {
       const l = this.look(a), marche = !!(a.gl || (a.ch && a.ch.length)), roule = (a.urg || a.couche) && (a.e === 'file' || a.e === 'entre' || a.e === 'quai' || a.e === 'crit' || (a.e === 'part' && a.couche)), o = { ...l, marche }; if (a.e === 'mort' && S.t - a.fin > 4) continue;

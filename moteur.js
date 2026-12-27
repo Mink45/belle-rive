@@ -139,10 +139,10 @@ class Jeu {
     this.vider(p); Object.assign(p, { x, z, w, d, r, po: [] }); this.gain(-c, 'travaux', p, 'depl'); this.refaire(); this.degager(p); this.emet('bati', p); return true;
   }
   vider(p) { // renvoie tout le monde dans la file
-    for (const i of p.po) if (i) { const a = this.id.get(i); if (!a) continue; if (a.role) { this.liberer(a); continue; } const b = a.e === 'besoin'; a.e = 'file'; a.pp = null; a.pose = null; a.av = 0; if (!b && !p.q.includes(a.id)) p.q.unshift(a.id); }
+    for (const i of p.po) if (i) { const a = this.id.get(i); if (!a) continue; if (a.role) { this.liberer(a); continue; } if (a.e === 'part') { a.pp = null; a.pose = null; continue; } const b = a.e === 'besoin'; a.e = 'file'; a.pp = null; a.pose = null; a.av = 0; if (!b && !p.q.includes(a.id)) p.q.unshift(a.id); }
     p.po = p.po.map(() => 0); for (const s of this.S.staff) if (s.pi === p.id) this.liberer(s);
     const L = this.lay.get(p.id), o = PIECES[p.t].ouvert ? L.postes[0].c : L.dehors;
-    for (const a of [...this.S.pat, ...this.S.staff]) if (this.piece[this.caseDe(a)] === p.id) { a.x = o[0] + .5; a.z = o[1] + .5; a.ch = []; }
+    for (const a of [...this.S.pat, ...this.S.staff]) if (this.piece[this.caseDe(a)] === p.id) { a.x = o[0] + .5; a.z = o[1] + .5; a.ch = []; if (a.e === 'part') this.versSortie(a); }
   }
   degager(p) { const o = this.lay.get(p.id).dehors; for (const a of [...this.S.pat, ...this.S.staff]) { const c = this.caseDe(a); if (this.piece[c] === p.id && a.pi !== p.id) { a.x = o[0] + .5; a.z = o[1] + .5; a.ch = []; if (a.sg) this.leverSiege(a); if (a.e === 'libre') a.tl = 0; } } }
   demolir(p) {
@@ -212,6 +212,7 @@ class Jeu {
     const S = this.S, P = this.prevision(); for (const k in P) for (const q in P[k]) if (P[k][q]) this.gain(-P[k][q], k, null, q);
     const F = S.fin.cours, s = o => Math.round(Object.values(o).reduce((a, b) => a + b, 0)); S.fin.hist.push({ t: S.t, r: s(F.r), d: s(F.d), cash: Math.round(S.cash), det: F, rep: Math.round(S.rep) }); if (S.fin.hist.length > 24) S.fin.hist.shift(); S.fin.cours = neuf();
     for (const k in S.manque) if ((S.manque[k] *= .4) < 1) delete S.manque[k];
+    for (const p of S.pieces) if (p.t === 'cafe') { p.prec = p.mois || { n: 0, pers: 0, v: 0 }; p.mois = { n: 0, pers: 0, v: 0 }; }
     if (S.smur) this.bilanSmur();
     S.rouge = S.cash < 0 ? (S.cash < -6000 * S.niv || S.rouge < 1 ? S.rouge + 1 : S.rouge) : 0;
     if (S.rouge === 1) this.log('mal', 'Trésorerie négative : redressez les comptes dans les trois mois'); else if (S.rouge >= 4) { S.att = { type: 'faillite' }; this.emet('attente', S.att); }
@@ -283,6 +284,12 @@ class Jeu {
     s.mo += borne(cible - s.mo, -1, 1) * dt * .12;
     if (s.mo < 16 && S.t > (s.dem || 0)) { if (s.dem) { this.log('mal', s.nom + ' a démissionné'); this.licencier(s, true); return; } s.dem = S.t + 60; this.log('mal', s.nom + ' est à bout et menace de partir', s); } else if (s.mo > 35) s.dem = 0;
     if (s.form) return this.pasForm(s, dt, marche);
+    s.faim = Math.min(100, (s.faim || 0) + dt * .2);
+    if (s.e === 'repos' && s.pp && this.id.get(s.pp[0])?.t === 'cafe') { // repas à la cafétéria
+      if (marche) return; const r = this.id.get(s.pp[0]); if (!s.pose) { this.installer(s, r, s.pp[1]); s.repas = 8; }
+      s.en = Math.min(100, s.en + dt * 3.5); s.mo = Math.min(100, s.mo + dt * .5); if ((s.repas -= dt) > 0) return;
+      s.faim = 0; this.servir(s, r, PIECES.cafe.repas); this.sortir(s); if (s.en < 60) this.pause(s); else this.liberer(s); return;
+    }
     if (s.e === 'repos') {
       if (marche) return; if (s.pp && !s.pose) this.installer(s, this.id.get(s.pp[0]), s.pp[1]);
       s.en = Math.min(100, s.en + dt * (s.pp ? 4.2 : 1.6)); if (s.pp) s.mo = Math.min(100, s.mo + dt * .25); if (s.en >= 97) { if (s.pp) this.sortir(s); this.liberer(s); } return;
@@ -296,12 +303,13 @@ class Jeu {
       if (occ && p.po.length > 1 && p.t !== 'accueil' && (s.tp -= dt) < 0) this.placer(s, p);
       return;
     }
-    s.en = Math.max(0, s.en - dt * .05); if (s.en < 26) return this.pause(s);
+    s.en = Math.max(0, s.en - dt * .05); if (s.en < 26) return this.pause(s); if (s.faim > 65 && !s.tache && this.nbPieces('cafe') && this.manger(s)) return;
     if (s.role === 'tec') return this.pasTech(s, dt, marche, erg);
     if (!marche && (s.tl -= dt) < 0) { s.tl = alea(6, 16); const c = this.couloir(s, 7); if (c >= 0) this.aller(s, c); }
   }
   sortir(a) { const p = this.id.get(a.pp[0]); if (p) { const c = this.lay.get(p.id).postes[a.pp[1]].c; a.x = c[0] + .5; a.z = c[1] + .5; if (p.po[a.pp[1]] === a.id) p.po[a.pp[1]] = 0; } a.pp = null; a.pose = null; }
-  pause(s) { this.liberer(s); s.e = 'repos'; const m = this.posteLibre('repos', s); if (m) this.prendre(s, m[0], m[1]); }
+  manger(s) { const m = this.posteLibre('cafe', s); if (!m) return false; this.liberer(s); s.e = 'repos'; this.prendre(s, m[0], m[1]); return true; }
+  pause(s) { if (s.faim > 45 && this.manger(s)) return; this.liberer(s); s.e = 'repos'; const m = this.posteLibre('repos', s); if (m) this.prendre(s, m[0], m[1]); }
   pasForm(s, dt, marche) {
     if (marche) return; if (!s.pp) { const m = this.posteLibre('form', s); if (!m) return; s.e = 'forme'; this.prendre(s, m[0], m[1]); return; }
     if (!s.pose) this.installer(s, this.id.get(s.pp[0]), s.pp[1]); if ((s.form.av += dt) < s.form.t) return;
@@ -360,6 +368,10 @@ class Jeu {
     if (gu) { S.st.gueris++; S.st.mal[p.m] = (S.st.mal[p.m] || 0) + 1; if (p.urg) S.st.urgOk++; if (MALADIES[p.m].bebe) { S.st.nes++; p.bebe = 1; } this.rep((p.net ? .35 : 0) + (p.urg ? 2.6 : 1.1) * (.4 + sat / 100) + (MALADIES[p.m].niv - 1) * .25); this.emet('gueri', p); }
     else if (issue === 'fache') { S.st.partis++; this.rep(-3.4); this.emet('fache', p); } else if (issue === 'echec') { S.st.echecs++; this.rep(-2.4); }
     if (S.plan && p.plan) this.suiviPlan(p, gu); this.buts();
+    const m = gu && !p.bebe && Math.random() < .5 && this.posteLibre('cafe', p); if (m && this.prendre(p, m[0], m[1])) { p.tq = 7; return; } if (m) this.sortir(p); // un repas avant de rentrer
+    this.versSortie(p);
+  }
+  versSortie(p) {
     const ga = Math.random() < .5; if (!this.aller(p, id(ga ? 2 : W - 3, ZE + (this.S.smur ? this.S.smur.heli && ga ? 1 : 2 : 4)))) p.e = 'sorti';
   }
   mourir(p) { const S = this.S; this.quitterFile(p); if (p.gros) this.suiviGros(p, false); S.st.morts++; this.rep(p.crit ? -8 + 5.5 * (p.crit.eff || 0) : -9); p.e = 'mort'; p.fin = S.t; p.ch = []; p.pose = 'lit'; p.py = .62; this.log('mal', 'Décès de ' + p.nom + ' (' + MALADIES[p.m].nom.toLowerCase() + ')', p); if (S.plan && p.plan) this.suiviPlan(p, false); this.emet('mort', p); }
@@ -399,7 +411,10 @@ class Jeu {
   pasPatient(p, dt) {
     const S = this.S, M = MALADIES[p.m], md = MODES[S.mode], marche = this.avance(p, dt, p.urg || p.couche ? 3.1 : p.age > 65 ? 1.75 : 2.15);
     if (p.e === 'mort') { if (S.t - p.fin > 6) p.e = 'sorti'; return; }
-    if (p.e === 'part') { if (!marche) p.e = 'sorti'; return; } if (p.e === 'quai') return; const crit = p.crit && !p.crit.fin; if (crit && this.pasCrit(p, dt)) return;
+    if (p.e === 'part') {
+      if (marche) return; if (!p.pp) { p.e = 'sorti'; return; } const r = this.id.get(p.pp[0]); if (r && !p.pose) this.installer(p, r, p.pp[1]);
+      if ((p.tq -= dt) > 0) return; if (r) this.servir(p, r, PIECES.cafe.tarif); this.sortir(p); this.versSortie(p); return;
+    } if (p.e === 'quai') return; const crit = p.crit && !p.crit.fin; if (crit && this.pasCrit(p, dt)) return;
     if (p.e !== 'soin' && !crit) {
       p.sante -= M.grav * md.grav * dt * (p.stab ? .3 : p.urg ? .85 * (1 - .45 * (p.stabq || 0)) : 1); if (p.sante <= 0) { if (p.urg || M.grav > .25) return this.mourir(p); p.sante = 1; }
       p.soif = Math.min(100, p.soif + dt * .28); p.wc = Math.min(100, p.wc + dt * .22 * (p.m === 'gastro' ? 2 : 1));
@@ -417,19 +432,26 @@ class Jeu {
     if (!p.urg && !p.couche) {
       const cf = this.conf[this.caseDe(p)]; p.pat -= dt * .5 * md.pat * (p.pose === 'assis' ? .55 : 1) / (1 + cf * .07) * (this._hyg < 50 ? 1.3 : 1) * (p.soif > 88 ? 1.4 : 1) * (p.wc > 88 ? 1.5 : 1);
       if (p.pat <= 0) { this.log('mal', p.nom + ' repart sans soins, lassé d’attendre', p); return this.partir(p, 'fache'); }
-      if ((p.tb = (p.tb || 0) - dt) < 0) { p.tb = 4; if (p.wc > 62) this.besoinDe(p, 'wc'); else if (p.soif > 62) this.besoinDe(p, 'soif'); }
+      if ((p.tb = (p.tb || 0) - dt) < 0) { p.tb = 4; if (p.wc > 62) this.besoinDe(p, 'wc'); else if (p.soif > 62) this.besoinDe(p, 'soif'); else if (p.soif > 35 && this.tempsManger(p, r)) this.besoinDe(p, 'cafe'); }
       if ((p.tw += dt) > 25) { p.tw = 0; const m = this.meilleure(r.t, p); if (m && m !== r && m.q.length + 2 < r.q.indexOf(p.id)) this.orienter(p, r.t); else if (!p.sg) this.attendre(p, r); }
     }
   }
+  tempsManger(p, r) { // une place libre à la cafétéria, et le temps d'y aller sans rater son tour
+    const m = this.nbPieces('cafe') && this.posteLibre('cafe', p); if (!m || !r || !r.q) return null; const c = m[0], d = Math.hypot(c.x + c.w / 2 - p.x, c.z + c.d / 2 - p.z);
+    return r.q.indexOf(p.id) / this.lay.get(r.id).n * PIECES[r.t].t > 9 + d * 1.4 ? m : null;
+  }
+  servir(p, r, v) { // un repas servi à la cafétéria r
+    const m = r.mois ||= { n: 0, pers: 0, v: 0 }; m.n++; if (p.role) m.pers++; m.v += v; this.gain(v, 'boutique', p, 'cafe');
+  }
   besoinDe(p, b) {
     if (b === 'wc') { const m = this.posteLibre('wc', p); if (!m) return; this.leverSiege(p); p.e = 'besoin'; p.bs = 'wc'; p.tq = 4; this.prendre(p, m[0], m[1]); return; }
-    const c = Math.random() < .5 && this.posteLibre('cafe', p); if (c) { this.leverSiege(p); p.e = 'besoin'; p.bs = 'cafe'; p.tq = 7; this.prendre(p, c[0], c[1]); return; }
+    const c = (b === 'cafe' || this.tempsManger(p, this.id.get(p.pi))) && this.posteLibre('cafe', p); if (c) { this.leverSiege(p); p.e = 'besoin'; p.bs = 'cafe'; p.tq = 7; this.prendre(p, c[0], c[1]); return; }
     let o = null, bd = 20; for (const q of this.S.objets) if (OBJETS[q.t].soif) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; o = q; } } if (!o) return;
     const f = [[0, 1], [1, 0], [0, -1], [-1, 0]][o.r], k = id(o.x + f[0], o.z + f[1]); if (this.plein[k] || this.piece[k]) return; this.leverSiege(p); p.e = 'besoin'; p.bs = 'soif'; p.tq = 2.5; this.aller(p, k);
   }
   pasBesoin(p, dt, marche) {
     if (marche) return; if (p.pp && !p.pose) { const r = this.id.get(p.pp[0]); if (r) this.installer(p, r, p.pp[1]); } if ((p.tq -= dt) > 0) return;
-    if (p.bs === 'wc') p.wc = 0; else { p.soif = 0; p.pat = Math.min(100, p.pat + (p.bs === 'cafe' ? 22 : 8)); const v = p.bs === 'cafe' ? PIECES.cafe.tarif : OBJETS.distrib.tarif; this.gain(v, 'boutique', p, p.bs === 'cafe' ? 'cafe' : 'distrib'); }
+    if (p.bs === 'wc') p.wc = 0; else { p.soif = 0; p.pat = Math.min(100, p.pat + (p.bs === 'cafe' ? 22 : 8)); const r = p.bs === 'cafe' && p.pp && this.id.get(p.pp[0]); if (r) this.servir(p, r, PIECES.cafe.tarif); else this.gain(OBJETS.distrib.tarif, 'boutique', p, 'distrib'); }
     if (p.pp) this.sortir(p); p.e = 'file'; const r = this.id.get(p.pi); if (r) this.attendre(p, r);
   }
   avance(a, dt, v) { // déplacement le long du chemin ; vrai tant que ça marche

@@ -87,7 +87,10 @@ function plan(t, w, d) {
       break;
     case 'cafe':
       for (let x = 0; x < w; x++) it(x % 3 === 1 ? 'vitrine' : 'buffet', x + .5, .5, 0, [x, 0, 1, 1]);
-      for (const z of d >= 6 ? [2, 4] : [2]) for (let i = 0; i < Math.floor(w / 3); i++) { it('tabler', 3 * i + 1.5, z + .5, 0, [3 * i + 1, z, 1, 1]); it('chaise', 3 * i + .6, z + .5, 1); it('chaise', 3 * i + 2.4, z + .5, 3); po(3 * i, z, 3 * i + .6, z + .5, 1, 'assis'); po(3 * i + 2, z, 3 * i + 2.4, z + .5, 3, 'assis'); }
+      for (const z of d >= 5 ? [2, 4] : [2]) for (let i = 0; i < Math.floor(w / 3); i++) { // quatre chaises par table, moins celles qui gêneraient la porte ou la table voisine
+        const X = 3 * i, ch = (a, b, x, y, r) => { if (b >= d || (a === w - 1 && b === d - 1)) return; it('chaise', x, y, r); po(a, b, x, y, r, 'assis'); };
+        it('tabler', X + 1.5, z + .5, 0, [X + 1, z, 1, 1]); ch(X, z, X + .6, z + .5, 1); ch(X + 2, z, X + 2.4, z + .5, 3); if (z === 2) ch(X + 1, 1, X + 1.5, 1.6, 0); ch(X + 1, z + 1, X + 1.5, z + 1.4, 2);
+      }
       break;
   }
   if (!L.n) L.n = L.postes.length;
