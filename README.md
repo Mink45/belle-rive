@@ -11,7 +11,7 @@ Trois parties libres possibles, plus une par poste de la carrière, sauvegardée
 ## Contenu
 26 pièces, 54 maladies (dont 14 urgences), 24 recherches, 9 ailes, 6 certifications, plans blancs, saisons et événements à choix. Trois niveaux de difficulté.
 Équipements propres à chaque type de pièce (95 lignes, 213 modèles, tableau `EQUIP` de `donnees.js`) : un modèle au choix par ligne, uniquement des effets favorables, les plus avancés demandant une pièce de niveau 2 ou 3. Ils sont visibles sur les murs. On peut copier une pièce entière, ou ses équipements vers les autres pièces du même type.
-Service d’ambulances : appels sur la carte de la ville, régulation à la main ou automatique, 4 places de garage, 2 pistes, 8 modèles d’ambulance, 6 hélicoptères (3 légers, 3 lourds), 12 équipements, échange et revente. Urgences à domicile et accidents, transferts depuis les établissements voisins ou vers eux pour un patient couché que l’on ne peut pas soigner, et de temps en temps une grande intervention qui mobilise la flotte.
+Service d’ambulances : appels sur la carte de la ville, régulation à la main ou automatique, 4 places de garage, 2 pistes, 8 modèles d’ambulance, 6 hélicoptères (3 légers, 3 lourds), 14 équipements, échange et revente. Urgences à domicile et accidents, transferts depuis les établissements voisins ou vers eux pour un patient couché que l’on ne peut pas soigner, et de temps en temps une grande intervention qui mobilise la flotte. L’activité alterne périodes calmes, normales et soutenues. Les équipages progressent et se spécialisent, cinq secteurs gagnent des étoiles, le service monte sept grades, avec exercices, missions spéciales et défi du mois.
 Cas critiques : de temps en temps, un patient grave ne se stabilise pas. On choisit les services qui se relaient (ou on laisse l’équipe décider), on cherche la cause, on transfère s’il le faut.
 Carrière : huit établissements à diriger, du cabinet de village au CHU, avec des objectifs et jusqu’à trois étoiles. La partie continue ensuite aussi longtemps qu’on le souhaite.
 Les soins sont simplifiés pour le jeu : ce n'est pas une source médicale.
@@ -32,6 +32,8 @@ Les soins sont simplifiés pour le jeu : ce n'est pas une source médicale.
 - `node essais/smur.js partie.json 4 6 0,secours,secours+transport,secours+hirondelle` : ce que rapporte une flotte à un même hôpital (`GROS=0` sans les grandes interventions). `SMUR=0` fait jouer le robot sans ambulances.
 - `SCEN=perdition node essais/robot.js normal 20` : le robot joue un poste de la carrière (`cabinet`, `tilleuls`, `col`, `maternite`, `port`, `institut`, `perdition`, `chu`).
 - `node essais/critique.js partie.json 20 equipe` (ou `joueur`) : fréquence et issue des cas critiques.
+- `node essais/recherche.js partie.json` : vitesse de recherche mesurée et annoncée, et gain réel de chaque conseil.
+- `node essais/service.js partie.json` : rythme, équipages, exercices, missions spéciales, défis, grades et reprise des anciennes parties.
 - `node essais/absence.js` : la partie s’arrête quand on quitte le jeu ou après trois minutes sans toucher l’écran.
 - `node essais/accueil.js` : les formes de l'accueil et leurs guichets.
 - `node essais/attente.js mid.json` : l'onglet Attente (une partie enregistrée ou un poste de la carrière).

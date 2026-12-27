@@ -261,7 +261,8 @@ class Jeu {
   licencier(s, demission) { this.liberer(s); this.S.staff = this.S.staff.filter(a => a !== s); this.id.delete(s.id); if (!demission) { this.gain(-Math.round(s.sal * .5), 'salaires', null, 'depart'); this.moral(-3); } this.emet('staff'); this.garantir(); }
   augmenter(s) { s.sal = Math.round(s.sal * 1.08 / 10) * 10; s.mo = borne(s.mo + 22, 0, 100); }
   liberer(s) { if (s.pp) { const p = this.id.get(s.pp[0]); if (p && p.po[s.pp[1]] === s.id) p.po[s.pp[1]] = 0; s.pp = null; } if (s.tache) s.tache = null; s.pi = 0; s.la = false; s.e = s.form ? 'libre' : 'libre'; s.pose = null; s.tl = 0; }
-  vit(s) { return (.76 + .1 * s.comp) * (s.tr.includes('rapide') ? 1.15 : 1) * (s.tr.includes('lent') ? .9 : 1) * (s.en < 20 ? .7 : 1) * (.85 + s.mo / 500); }
+  vit(s) { return (.76 + .1 * s.comp) * this.forme(s); }
+  forme(s) { return (s.tr.includes('rapide') ? 1.15 : 1) * (s.tr.includes('lent') ? .9 : 1) * (s.en < 20 ? .7 : 1) * (.85 + s.mo / 500); }
   xp(s, v) { if (s.comp >= 5) return; s.xp += v * (s.tr.includes('curieux') ? 2 : 1); if (s.xp >= 100 * s.comp) { s.xp = 0; s.comp++; this.log('bon', s.nom + ' passe au niveau de compétence ' + s.comp, s); } }
   coutForm(s, sp) { return sp ? 3500 : 700 * s.comp; }
   former(s, sp) { const c = this.coutForm(s, sp); if (!this.nbPieces('form') || s.form || this.S.cash < c || (!sp && s.comp >= 5)) return false; this.gain(-c, 'formation', null, sp ? 'spec' : 'comp'); s.form = { sp: sp || null, av: 0, t: sp ? 80 : 45 }; this.liberer(s); return true; }
@@ -561,7 +562,26 @@ class Jeu {
   rechOk(k) { const q = RECHERCHES[k]; return !this.fait(k) && this.S.niv >= q.niv && q.pre.every(p => this.fait(p)); }
   lancer(k) { if (!this.rechOk(k)) return false; this.S.rech.cours = k; this.tAff = 0; return true; }
   chercher(v) { const q = this.S.rech; if (!q.cours) return; q.av[q.cours] = (q.av[q.cours] || 0) + v; if (q.av[q.cours] < RECHERCHES[q.cours].cout) return; const k = q.cours; q.faits.push(k); q.cours = null; this.log('bon', 'Recherche terminée : ' + RECHERCHES[k].nom); this.rep(8); this.garantir(); this.emet('trouve', k); this.buts(); }
-  debitRech() { let v = 0; for (const s of this.S.staff) if (s.pi && s.la && this.id.get(s.pi).t === 'rech') v += this.vit(s) * .62 * (1 + this.bon(this.id.get(s.pi), 'v')) * (1 + .1 * (this.id.get(s.pi).niv - 1)); return v; }
+  debitRech() { let v = 0; for (const s of this.S.staff) if (s.pi && s.la && this.id.get(s.pi).t === 'rech') v += this.apportRech(s, this.bonusLabo(this.id.get(s.pi))); return v; }
+  // Recherche : en points par seconde. La compétence compte beaucoup plus qu'aux soins (niveau 1 : 0,7 ; niveau 3 : 1,1 ; niveau 5 : 1,5).
+  apportRech(s, labo = 1, comp = s.comp) { return (.5 + .2 * comp) * .62 * this.forme(s) * labo; }
+  bonusLabo(p, niv = p.niv, v = this.bon(p, 'v')) { return (1 + v) * (1 + .1 * (niv - 1)); }
+  chercheurs() { return this.S.staff.filter(s => s.spec === 'rch' && !(s.fixe && s.fixe !== 'rech')); }
+  placesRech(f) { return this.S.pieces.filter(p => p.t === 'rech').flatMap(p => Array(this.lay.get(p.id).n).fill(f ? f(p) : this.bonusLabo(p))).sort((a, b) => b - a); } // une entrée par poste : le bonus de son laboratoire
+  potentielRech(l = this.chercheurs().map(s => [s, s.comp]), places = this.placesRech()) { return [...l].map(([s, c]) => this.apportRech(s, 1, c)).sort((a, b) => b - a).slice(0, places.length).reduce((t, v, i) => t + v * places[i], 0); } // quand tout le monde est à son poste
+  presenceRech() { return this.S.rech.pres ?? .8; } // part du temps réellement passée à la paillasse (repos, repas, trajets)
+  leviersRech() { // ce qui accélérerait la recherche, et de combien
+    const S = this.S, ch = this.chercheurs(), l = ch.map(s => [s, s.comp]), pl = this.placesRech(), base = this.potentielRech(l, pl), pr = this.presenceRech(), r = [], aj = (k, o, v) => { if ((v - base) * pr * JOUR > .05) r.push({ k, ...o, gain: (v - base) * pr, total: v * pr }); };
+    if (ch.length < pl.length) { const c = S.cand.filter(s => s.spec === 'rch').sort((a, b) => b.comp - a.comp)[0] || { comp: 3, tr: [], en: 100, mo: 72, moyen: 1 }; aj('recrute', { s: c, libres: pl.length - ch.length }, this.potentielRech([...l, [c, c.comp]], pl)); }
+    else { const n = Math.max(1.1, ...pl), c = { comp: 3, tr: [], en: 100, mo: 72 }; aj('place', {}, this.potentielRech([...l, [c, 3]], [...pl, n > 1.1 ? 1 : n])); }
+    const f = ch.filter(s => s.comp < 5 && !s.form).sort((a, b) => a.comp - b.comp)[0]; if (f) aj('forme', { s: f }, this.potentielRech(l.map(([s, c]) => [s, s === f ? c + 1 : c]), pl));
+    for (const p of S.pieces) if (p.t === 'rech') {
+      if (this.peutNiveau(p)) aj('niveau', { p }, this.potentielRech(l, this.placesRech(q => this.bonusLabo(q, q.niv + (q === p ? 1 : 0)))));
+      let m = null; for (const k in EQUIP.rech) EQUIP.rech[k][3].forEach(([nom, , , e], i) => { const a = this.installe(p, k), d = (e.v || 0) - (a < 0 ? 0 : EQUIP.rech[k][3][a][3].v || 0), c = this.coutEquip(p, k, i); if (d > 0 && this.equipOuvert(p, k, i) && (!m || d / Math.max(200, c) > m.d / Math.max(200, m.c))) m = { p, kl: k, i, nom, d, c }; });
+      if (m) aj('equipe', m, this.potentielRech(l, this.placesRech(q => this.bonusLabo(q, q.niv, this.bon(q, 'v') + (q === p ? m.d : 0)))));
+    }
+    return r.sort((a, b) => b.gain - a.gain);
+  }
   buts() { const S = this.S; if (S.fini) return; const n = NIVEAUX[S.niv - 1]; if (!n.but.every(b => { const [a, t] = b.f(this); return a >= t; })) return; this.gain(n.prime, 'primes', null, 'certif'); this.rep(12); if (n.fin) S.fini = true; else { S.niv++; } this.garantir(); this.emet('niveau', n); }
   repondre(i) { // choix d'un événement ou d'un plan blanc
     const S = this.S, A = S.att; if (!A) return ''; S.att = null;
@@ -587,7 +607,7 @@ class Jeu {
     if ((this.tAff -= dt) <= 0) { this.tAff = .5; this.affecter(); this.mesurer(); }
     for (const s of [...S.staff]) this.pasStaff(s, dt); for (const r of S.pieces) this.pasPiece(r, dt); for (const p of [...S.pat]) this.pasPatient(p, dt);
     let sorti = false; for (const p of S.pat) if (p.e === 'sorti') { this.quitterFile(p); this.id.delete(p.id); sorti = true; } if (sorti) S.pat = S.pat.filter(p => p.e !== 'sorti');
-    const v = this.debitRech(); if (v) this.chercher(v * dt); const q = S.proch;
+    const v = this.debitRech(); if (S.rech.cours) { const m = this.potentielRech(); if (m > 0) S.rech.pres = this.presenceRech() + (Math.min(1, v / m) - this.presenceRech()) * dt / (15 * JOUR); } if (v) this.chercher(v * dt); const q = S.proch;
     if ((q.arr -= dt * this.debit() / JOUR) <= 0) { q.arr = alea(.6, 1.4); if (S.pat.length < 190) this.arrivee(this.tirer(this.poids(false))); }
     for (const w of S.vagues) if (this.ouvert() && Math.random() < dt / JOUR * 1.5) this.arrivee(w.m); S.vagues = S.vagues.filter(w => w.fin > S.t);
     const sau = this.nbPieces('sau');
@@ -609,7 +629,7 @@ class Jeu {
     for (const r of S.pieces) if (this.presents(r) > 5 + this.lay.get(r.id).n) aj(52 + this.presents(r), 'Longue file : ' + PIECES[r.t].nom.toLowerCase() + ', ' + this.presents(r) + ' en attente', { piece: r.id });
     if (this.nbPieces('rech') && !S.rech.cours && Object.keys(RECHERCHES).some(k => this.rechOk(k))) aj(70, 'Aucune recherche en cours', { rech: 1 });
     if (this.hygiene() < 55) aj(58, 'Hygiène insuffisante', { staff: 'tec' }); if (S.cash < 0) aj(88, 'Trésorerie négative', { fin: 1 }); if (this.moralMoyen() < 45) aj(57, 'Le moral du personnel est bas', { equipe: 1 });
-    if (S.smur) { const na = S.smur.app.length; if (S.smur.gros && !S.smur.auto && !S.smur.gros.tout) aj(90, S.smur.gros.nom + ' : des victimes attendent', { smur: 1 }); else if (na && !S.smur.auto) aj(82, na > 1 ? na + ' missions en attente' : { prim: 'Un appel d’urgence en attente', sec: 'Une demande de transfert vers vous', sort: 'Un patient attend son transfert' }[S.smur.app[0].k], { smur: 1 }); } else if (!S.vuSmur && this.smurOuvrable && this.smurOuvrable() && S.cash > 60000) aj(72, 'Nouveau : créez votre service d’ambulances', { smur: 1 });
+    if (S.smur) { const na = S.smur.app.length; if (S.smur.gros && !S.smur.auto && !S.smur.gros.tout) aj(90, S.smur.gros.nom + ' : des victimes attendent', { smur: 1 }); else if (na && !S.smur.auto) aj(82, na > 1 ? na + ' missions en attente' : { prim: 'Un appel d’urgence en attente', sec: 'Une demande de transfert vers vous', sort: 'Un patient attend son transfert', spe: 'Une mission spéciale vous est proposée' }[S.smur.app[0].k], { smur: 1 }); } else if (!S.vuSmur && this.smurOuvrable && this.smurOuvrable() && S.cash > 60000) aj(72, 'Nouveau : créez votre service d’ambulances', { smur: 1 });
     return l.sort((a, b) => b.p - a.p);
   }
   sauver() { return JSON.stringify(this.S, (k, v) => k.endsWith('_') && k !== 'ch_' ? undefined : v); }
