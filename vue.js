@@ -52,7 +52,7 @@ class Vue {
   meubles() {
     const G = this.G, par = {}; this.vider(this.stat); const aj = (k, a) => (par[k] ||= []).push(a);
     for (const p of G.S.pieces) for (const i of G.lay.get(p.id).items) aj(i.k, [i.x, 0, i.z, i.a]);
-    for (const o of G.S.objets) { const [w, d] = G.tailleObj(o.t, o.r); aj(o.t, [o.x + w / 2, 0, o.z + d / 2, o.r * Math.PI / 2]); }
+    for (const o of G.S.objets) { if (o.id === this.cacheObj) continue; const [w, d] = G.tailleObj(o.t, o.r); aj(o.t, [o.x + w / 2, 0, o.z + d / 2, o.r * Math.PI / 2]); }
     for (const k in par) this.inst(this.stat, k, par[k]);
   }
   // Murs façon maison de poupée : bas côté caméra, hauts au fond.
@@ -181,6 +181,7 @@ class Vue {
     this.sel_ = i; const a = i && this.G.id.get(i); this.anneau.visible = !!(a && a.nom); this.cadre.visible = !!(a && !a.nom); if (!a || a.nom) return; let x = a.x, z = a.z, w = a.w, d = a.d; if (!w) [w, d] = this.G.tailleObj(a.t, a.r);
     const f = new Forme(), e = .09, k = 0xff6b4a; f.b(x + w / 2, .01, z, w + e, .08, e, k); f.b(x + w / 2, .01, z + d, w + e, .08, e, k); f.b(x, .01, z + d / 2, e, .08, d + e, k); f.b(x + w, .01, z + d / 2, e, .08, d + e, k); this.cadre.geometry.dispose(); this.cadre.geometry = f.fin();
   }
+  cacher(i) { if ((this.cacheObj || 0) !== i) { this.cacheObj = i; this.meubles(); } } // meuble en cours de déplacement
   aller(x, z, d) { this.suivi = 0; this.but = { x, z, d }; }
   // Aperçu pendant la construction
   fantome(F) {

@@ -149,14 +149,18 @@ class Jeu {
     this.vider(p); const q = p.q; p.q = []; this.S.pieces = this.S.pieces.filter(a => a !== p); this.gain(this.revente(p), 'primes', p, 'vente'); this.id.delete(p.id); this.lay.delete(p.id); this.refaire();
     for (const i of q) { const a = this.id.get(i); if (a) { a.pi = 0; this.orienter(a, p.t); } }
   }
-  testObjet(t, x, z, r) {
-    const [w, d] = this.tailleObj(t, r), acc = new Set(this.acces().map(c => id(...c)));
-    for (let b = z; b < z + d; b++) for (let a = x; a < x + w; a++) { const c = a >= 0 && b >= 0 && a < W && b < H ? id(a, b) : -1; if (c < 0 || !this.own[c]) return { err: 'Hors du bâtiment' }; if (this.piece[c] || this.plein[c]) return { err: 'Emplacement occupé' }; if (acc.has(c)) return { err: 'Bloque une porte ou l’entrée' }; }
-    return this.verifier({ obj: { id: 65001, t, x, z, r } }) ? { ok: 1 } : { err: 'Couperait un passage' };
+  testObjet(t, x, z, r, ex) { // ex : meuble déplacé, dont la place actuelle compte comme libre
+    const [ew, ed] = ex ? this.tailleObj(ex.t, ex.r) : [0, 0], sien = (a, b) => ex && a >= ex.x && b >= ex.z && a < ex.x + ew && b < ex.z + ed, [w, d] = this.tailleObj(t, r), acc = new Set(this.acces().map(c => id(...c)));
+    for (let b = z; b < z + d; b++) for (let a = x; a < x + w; a++) { const c = a >= 0 && b >= 0 && a < W && b < H ? id(a, b) : -1; if (c < 0 || !this.own[c]) return { err: 'Hors du bâtiment' }; if (this.piece[c] || (this.plein[c] && !sien(a, b))) return { err: 'Emplacement occupé' }; if (acc.has(c)) return { err: 'Bloque une porte ou l’entrée' }; }
+    return this.verifier({ obj: { id: 65001, t, x, z, r } }, ex && ex.id) ? { ok: 1 } : { err: 'Couperait un passage' };
   }
   poserObjet(t, x, z, r) {
     const c = OBJETS[t].prix; if (this.S.cash < c || !this.testObjet(t, x, z, r).ok) return null;
     const o = { id: this.nid(), t, x, z, r }; this.S.objets.push(o); this.id.set(o.id, o); this.gain(-c, 'travaux', null, 'objet'); this.refaire(); this.emet('bati', o); return o;
+  }
+  deplacerObjet(o, x, z, r) { // gratuit ; ceux qui étaient assis cherchent une autre place
+    if (!this.testObjet(o.t, x, z, r, o).ok) return false; const l = this.S.pat.filter(a => a.sg && a.sg[0] === o.id); for (const a of l) this.leverSiege(a);
+    Object.assign(o, { x, z, r }); this.refaire(); for (const a of l) { const p = this.id.get(a.pi); if (a.e === 'file' && p && p.q) this.attendre(a, p); } this.emet('bati', o); return true;
   }
   retirerObjet(o) { for (const a of this.S.pat) if (a.sg && a.sg[0] === o.id) this.leverSiege(a); this.S.objets = this.S.objets.filter(a => a !== o); this.id.delete(o.id); this.gain(Math.round(OBJETS[o.t].prix * .5), 'primes', null, 'vente'); this.refaire(); }
   aileOk(a) { return !this.S.ailes.includes(a.id) && AILES.some(b => this.S.ailes.includes(b.id) && ((a.x === b.x && (a.z + a.d === b.z || b.z + b.d === a.z)) || (a.z === b.z && (a.x + a.w === b.x || b.x + b.w === a.x)))); }
