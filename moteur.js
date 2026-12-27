@@ -7,7 +7,7 @@ const alea = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random
 const pris = a => a[Math.floor(Math.random() * a.length)];
 const borne = (v, a, b) => v < a ? a : v > b ? b : v;
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1];
-const SEUIL = 80;
+const SEUIL = 80, PROCHE = 5; // certitude pour traiter ; distance à laquelle on peut appeler un patient qui marche encore
 
 function creer(mode = 'normal', nom = 'Hôpital Belle-Rive') {
   const S = { v: 1, nom, mode, t: 0, cash: MODES[mode].cash, rep: 200, niv: 1, ailes: [1], pieces: [], objets: [], staff: [], pat: [], cand: [], uid: 1,
@@ -249,10 +249,10 @@ class Jeu {
   prendre(a, p, i) { p.po[i] = a.id; a.pp = [p.id, i]; return this.aller(a, id(...this.lay.get(p.id).postes[i].c)); }
   installer(a, p, i) { const q = this.lay.get(p.id).postes[i]; a.x = q.x; a.z = q.z; a.a = q.a; a.pose = q.pose; a.py = q.y; }
 
-  besoin(p) { // effectif souhaité par exigence
+  besoin(p, q = p.q.length) { // effectif souhaité par exigence
     const P = PIECES[p.t], L = this.lay.get(p.id); if (P.staff.length === 0) return [];
     if (p.t === 'rech') return [this.S.rech.cours ? L.n : 0];
-    const occ = p.po.reduce((n, a) => n + (a ? 1 : 0), 0), att = p.q.length, ch = borne(occ + att, 1, L.n);
+    const occ = p.po.reduce((n, a) => n + (a ? 1 : 0), 0), att = q, ch = borne(occ + att, 1, L.n);
     return P.staff.map(r => Math.ceil(ch / r.par));
   }
   affecter() {
@@ -281,7 +281,7 @@ class Jeu {
     const S = this.S, E = S.eff ||= { t: S.t, d: 0, k: {} }, dt = Math.min(2, S.t - E.t); if (dt <= 0) return; E.t = S.t; E.d += dt; const a = Math.min(1, dt / Math.min(E.d, 14 * JOUR)), v = { med: [0, 0, 0, 0, 0], inf: [0, 0, 0, 0, 0], acc: [0, 0, 0, 0, 0], tec: [0, 0, 0, 0, 0] }, la = new Map();
     for (const s of S.staff) if (s.pi) { const k = s.pi + ':' + s.ri; la.set(k, (la.get(k) || 0) + 1); }
     for (const p of S.pieces) {
-      const P = PIECES[p.t]; if (!P.staff.length || (P.mach && p.us <= 0)) continue; const act = p.t === 'rech' ? !!S.rech.cours : p.q.length > 0 || p.po.some(x => x), b = p.t === 'rech' ? [1] : this.besoin(p); p.mq ||= P.staff.map(() => 0);
+      const P = PIECES[p.t]; if (!P.staff.length || (P.mach && p.us <= 0)) continue; const qp = this.presents(p), act = p.t === 'rech' ? !!S.rech.cours : qp > 0 || p.po.some(x => x), b = p.t === 'rech' ? [1] : this.besoin(p, qp); p.mq ||= P.staff.map(() => 0);
       P.staff.forEach((r, i) => { const k = r.spec ? 'med:' + r.spec : r.r, m = act ? Math.max(0, b[i] - (la.get(p.id + ':' + i) || 0)) : 0; (v[k] ||= [0, 0, 0, 0, 0])[0] += m; p.mq[i] += (m - p.mq[i]) * a; });
     }
     let brut = 0; for (const p of S.pieces) if (PIECES[p.t].mach && p.us < 58) brut += p.us <= 0 ? 3 : 1; for (const c in S.sale) brut += .25; v.tec[4] = brut;
@@ -381,12 +381,14 @@ class Jeu {
   orienter(p, t) {
     this.quitterFile(p); const r = this.meilleure(t, p);
     if (!r) { this.S.manque[t] = (this.S.manque[t] || 0) + 1; return t === 'accueil' || t === 'consult' ? this.partir(p, 'fache') : this.transferer(p, 'Pas de ' + PIECES[t].nom.toLowerCase()); }
-    p.pi = r.id; p.e = 'file'; p.av = 0; p.tw = 0; p.debut = this.S.t; p.da ||= this.S.t; r.q.push(p.id); this.attendre(p, r);
+    p.pi = r.id; p.e = 'file'; p.av = 0; p.tw = 0; p.debut = this.S.t; r.q.push(p.id); this.attendre(p, r);
   }
-  // Temps d'attente : p.da, début de l'attente en cours ; p.w, attentes finies [pièce, durée]. Moyennes par mois : [nombre, attente, délai depuis l'arrivée]
+  trajet_(p, r) { const d = this.S.t - p.debut; r.mar = r.mar === undefined ? d : r.mar + (d - r.mar) * .06; } // temps de marche moyen pour venir jusqu'à cette pièce
+  presents(r) { let n = 0; for (const i of r.q) if (this.id.get(i)?.da) n++; return n; } // vraiment dans la file, sans ceux qui sont encore en chemin
+  // Temps d'attente : p.da, début de l'attente en cours, une fois arrivé devant la pièce ; p.w, attentes finies [pièce, durée]. Moyennes par mois : [nombre, attente, délai depuis l'arrivée]
   noterAttente(k, v, dep) { const m = (this.S.st.w ||= { c: {}, p: null }).c, a = m[k] ||= [0, 0, 0]; a[0]++; a[1] += v; a[2] += dep || 0; }
   finAttente(p, r) {
-    const S = this.S, d = S.t - (p.da || S.t), w = p.w ||= [], P = PIECES[r.t], dep = S.t - p.ne, som = f => w.reduce((t, a) => t + (f(a[0]) ? a[1] : 0), 0); p.da = 0; w.push([r.t, d]); S.st.attente += (d - S.st.attente) * .04;
+    const S = this.S, d = S.t - (p.da || S.t), w = p.w ||= [], P = PIECES[r.t]; if (!p.da) this.trajet_(p, r); const dep = S.t - p.ne, som = f => w.reduce((t, a) => t + (f(a[0]) ? a[1] : 0), 0); p.da = 0; w.push([r.t, d]); S.st.attente += (S.t - p.debut - S.st.attente) * .04;
     if (r.t === 'sau') { if (!p.wu) { p.wu = 1; this.noterAttente('urg', d, dep); } } else if (p.urg) return;
     else if (r.t === 'consult') { if (!p.wc_) { p.wc_ = 1; this.noterAttente('consult', som(t => t === 'accueil' || t === 'consult'), dep); } }
     else if (P.cat === 'soin' && !p.ws) { p.ws = 1; this.noterAttente('soin', d, dep); }
@@ -469,7 +471,7 @@ class Jeu {
     if (p.e === 'soin') { if (!p.pp) p.e = 'file'; return; }
     if (p.e === 'entre') { if (marche) return; const r = this.id.get(p.pp[0]); this.installer(p, r, p.pp[1]); p.e = 'soin'; p.av = 0; this.finAttente(p, r); return; }
     if (p.e === 'besoin') return this.pasBesoin(p, dt, marche);
-    if (p.e !== 'file') return; p.da ||= S.t; const r = this.id.get(p.pi); if (!r) return this.orienter(p, p.vu || 'consult');
+    if (p.e !== 'file') return; const r = this.id.get(p.pi); if (!r) return this.orienter(p, p.vu || 'consult'); if (!p.ch.length && !p.da) { p.da = S.t; this.trajet_(p, r); } // l'attente commence une fois sur place
     if (!marche && p.sg && !p.pose) { const s = this.sieges.find(q => q.o === p.sg[0] && q.c === p.sg[1]); if (s) { p.x = s.x; p.z = s.z; p.a = s.a; p.pose = 'assis'; p.py = 0; } else p.sg = null; }
     if (marche) return; p.att += dt;
     if (!p.urg && !p.couche) {
@@ -508,9 +510,9 @@ class Jeu {
   // Les files d'attente : longueur, temps estimé pour qui arrive maintenant, et ce qui bloque
   attentes() {
     const S = this.S, l = []; for (const p of S.pieces) {
-      const P = PIECES[p.t]; if (!P.staff.length || p.t === 'rech') continue; const n = this.lay.get(p.id).n, q = p.q.length, d = p.deb || 0; let c = null;
+      const P = PIECES[p.t]; if (!P.staff.length || p.t === 'rech') continue; const n = this.lay.get(p.id).n, q = this.presents(p), d = p.deb || 0; let c = null;
       if (P.mach && p.us <= 0) c = { k: 'panne' }; else if (q) { const b = this.besoin(p); P.staff.forEach((r, i) => { const m = b[i] - S.staff.filter(s => s.pi === p.id && s.ri === i).length; if (m > 0 && !c) c = { k: 'staff', r: r.r, spec: r.spec, n: m, dispo: S.staff.some(s => s.role === r.r && (!r.spec || s.spec === r.spec)) }; }); if (!c && p.po.filter(a => a).length >= n) c = { k: 'plein' }; }
-      l.push({ p, q, n, moy: p.qm || 0, s: !q ? 0 : d < .12 ? Infinity : q * P.t / d + q / n * 3, c });
+      l.push({ p, q, n, ch: p.q.length - q, moy: p.qm || 0, s: !q ? 0 : d < .12 ? Infinity : q * P.t / d + q / n * 3, c });
     }
     return l;
   }
@@ -521,9 +523,12 @@ class Jeu {
     P.staff.forEach((q, i) => { let v = 0, n = 0; for (const s of eq) if (s.ri === i) { n++; v += this.vit(s) * (q.aide && s.spec === q.aide ? 1.2 : 1); } tx = Math.min(tx, v / (r.t === 'accueil' ? Math.max(1, n) : bes[i])); });
     tx = Math.min(tx, 1.9) * (1 + .15 * (r.niv - 1)) * this.effet(r, 'v') * ((r.t === 'accueil' || r.t === 'consult') && this.fait('dossier') ? 1.25 : 1) * (r.t === 'hospi' && this.fait('ambulatoire') ? 1.5 : 1);
     if (P.mach && r.us <= 0) tx = 0; if (r.rep_ && this.S.t - r.rep_ < 1) tx = 0; r.tx = tx;
-    const deb = tx * (r.t === 'accueil' ? eq.length : L.n); r.deb = r.deb === undefined ? deb : r.deb + (deb - r.deb) * Math.min(1, dt / 25); r.qm = r.qm === undefined ? r.q.length : r.qm + (r.q.length - r.qm) * Math.min(1, dt / 180); // cadence et file moyennes, pour l'écran Attente
+    const deb = tx * (r.t === 'accueil' ? eq.length : L.n); r.deb = r.deb === undefined ? deb : r.deb + (deb - r.deb) * Math.min(1, dt / 25); const qp = this.presents(r); r.qm = r.qm === undefined ? qp : r.qm + (qp - r.qm) * Math.min(1, dt / 180); // cadence et file moyennes, pour l'écran Attente
     if (tx > 0) for (let i = 0; i < L.postes.length && r.q.length; i++) if (!r.po[i] && (r.t !== 'accueil' || eq.some(s => s.sp === i))) {
-      let k = -1; for (let j = 0; j < r.q.length; j++) { const a = this.id.get(r.q[j]); if (!a) { r.q.splice(j--, 1); continue; } if (a.e !== 'file') continue; if (a.urg) { if (k < 0 || !this.id.get(r.q[k]).urg || a.sante - (a.vip ? 40 : 0) < this.id.get(r.q[k]).sante - (this.id.get(r.q[k]).vip ? 40 : 0)) k = j; } else if (k < 0) k = j; }
+      const pt = L.postes[i]; let k = -1, ks = 1e9; for (let j = 0; j < r.q.length; j++) { const a = this.id.get(r.q[j]); if (!a) { r.q.splice(j--, 1); continue; } if (a.e !== 'file') continue; if (a.urg) { if (k < 0 || !this.id.get(r.q[k]).urg || a.sante - (a.vip ? 40 : 0) < this.id.get(r.q[k]).sante - (this.id.get(r.q[k]).vip ? 40 : 0)) k = j; } else if (k < 0 || !this.id.get(r.q[k]).urg) {
+        // on n'appelle pas quelqu'un qui est encore loin : la place resterait vide pendant son trajet. À attente égale, le plus proche passe d'abord
+        const d = Math.hypot(a.x - pt.x, a.z - pt.z); if (a.ch.length && d > PROCHE) continue; const s = d * .47 - (a.da ? (this.S.t - a.da) * .4 : 0); if (s < ks) { ks = s; k = j; }
+      } }
       if (k < 0) break; const a = this.id.get(r.q[k]); r.q.splice(k, 1); this.leverSiege(a); a.vu = r.t; a.e = 'entre'; if (!this.prendre(a, r, i)) { this.quitterPoste(a); r.q.push(a.id); }
     }
     for (let i = 0; i < r.po.length; i++) if (r.po[i]) {
@@ -581,7 +586,7 @@ class Jeu {
     const vus = new Set(); for (const r of S.pieces) { const P = PIECES[r.t]; P.staff.forEach((q, i) => { const k = q.r + (q.spec || ''); if (vus.has(k) || S.staff.some(s => s.pi === r.id && s.ri === i)) return; if (r.t === 'rech' && !S.rech.cours && S.staff.some(s => s.spec === 'rch')) return; const dispo = S.staff.filter(s => s.role === q.r && (!q.spec || s.spec === q.spec)); const eq = ef.find(e => e.k === (q.spec ? 'med:' + q.spec : q.r)); if (dispo.length && !(eq && eq.etat !== 'mesure' ? eq.etat === 'manque' : r.q.length > 2)) return; vus.add(k); aj(dispo.length ? 60 : 90, P.nom + (dispo.length ? ' : équipe débordée, recrutez ' : ' : il manque ') + (q.spec ? 'un·e ' + SPECS[q.spec].nom.toLowerCase() : { med: 'un médecin', inf: 'un·e infirmier·ère', acc: 'un agent d’accueil' }[q.r]), { staff: q.r }); }); }
     if (S.niv > 1 || S.st.gueris > 5) { if (!nb('tec')) aj(50, 'Personne pour nettoyer et réparer', { staff: 'tec' }); if (!this.nbPieces('wc')) aj(45, 'Les patients réclament des toilettes', { batir: 'wc' }); if (!this.nbPieces('repos')) aj(48, 'Le personnel n’a pas de salle de repos', { batir: 'repos' }); if (S.objets.filter(o => o.t === 'banc').length < 2) aj(40, 'Ajoutez des bancs près des files d’attente', { batir: 'banc' }); if (!S.objets.some(o => o.t === 'distrib')) aj(28, 'Rien à boire pour les patients', { batir: 'distrib' }); }
     for (const t in S.manque) if (S.manque[t] >= 2 && PIECES[t] && this.debloque(t) && !this.nbPieces(t)) aj(55 + Math.min(20, S.manque[t]), PIECES[t].nom + ' : ' + Math.floor(S.manque[t]) + ' patients transférés faute de salle', { batir: t });
-    for (const r of S.pieces) if (r.q.length > 5 + this.lay.get(r.id).n) aj(52 + r.q.length, 'Longue file : ' + PIECES[r.t].nom.toLowerCase() + ', ' + r.q.length + ' en attente', { piece: r.id });
+    for (const r of S.pieces) if (this.presents(r) > 5 + this.lay.get(r.id).n) aj(52 + this.presents(r), 'Longue file : ' + PIECES[r.t].nom.toLowerCase() + ', ' + this.presents(r) + ' en attente', { piece: r.id });
     if (this.nbPieces('rech') && !S.rech.cours && Object.keys(RECHERCHES).some(k => this.rechOk(k))) aj(70, 'Aucune recherche en cours', { rech: 1 });
     if (this.hygiene() < 55) aj(58, 'Hygiène insuffisante', { staff: 'tec' }); if (S.cash < 0) aj(88, 'Trésorerie négative', { fin: 1 }); if (this.moralMoyen() < 45) aj(57, 'Le moral du personnel est bas', { equipe: 1 });
     if (S.smur) { const na = S.smur.app.length; if (S.smur.gros && !S.smur.auto && !S.smur.gros.tout) aj(90, S.smur.gros.nom + ' : des victimes attendent', { smur: 1 }); else if (na && !S.smur.auto) aj(82, na > 1 ? na + ' missions en attente' : { prim: 'Un appel d’urgence en attente', sec: 'Une demande de transfert vers vous', sort: 'Un patient attend son transfert' }[S.smur.app[0].k], { smur: 1 }); } else if (!S.vuSmur && this.smurOuvrable && this.smurOuvrable() && S.cash > 60000) aj(72, 'Nouveau : créez votre service d’ambulances', { smur: 1 });
