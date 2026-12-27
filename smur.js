@@ -100,13 +100,25 @@ Object.assign(Jeu.prototype, {
   reprise(v) { return Math.round(this.modele(v).prix * REPRISE); },
   valeurVehicule(v) { return this.reprise(v) + Math.round(v.eq.reduce((t, k) => t + this.prixMateriel(v, k), 0) * .5); },
   prixEchange(v, k) { return VEHICULES[v.t][k].prix - this.reprise(v); }, // négatif : on vous rend la différence
-  echanger(v, k) { // l'ancien est repris, le matériel suit
-    const m = VEHICULES[v.t][k]; if (!m || k === v.k || v.e !== 'base' || this.S.niv < m.niv || v.eq.length > m.ne) return false; const c = this.prixEchange(v, k); if (this.S.cash < c) return false;
-    if (c > 0) this.gain(-c, 'travaux', null, 'smur'); else if (c < 0) this.gain(-c, 'primes', null, 'vente'); v.k = k; this.emet('smur'); this.emet('bati', v); return true;
+  // L'ancien est repris, le matériel suit. En intervention, l'échange est commandé (v.rem : modèle, prix) et se fait au retour au garage :
+  // on paie à la commande, mais une différence en notre faveur n'est versée qu'à la reprise.
+  echanger(v, k) {
+    const m = VEHICULES[v.t][k]; if (!m || k === v.k || v.rem || this.S.niv < m.niv || v.eq.length > m.ne) return false; const c = this.prixEchange(v, k); if (this.S.cash < c) return false;
+    if (c > 0) this.gain(-c, 'travaux', null, 'smur'); v.vend = 0; v.rem = { k, c }; if (v.e === 'base') this.livrer(v); return true;
   },
-  materiel(v, k) { const c = this.prixMateriel(v, k); if (v.eq.includes(k) || v.eq.length >= this.modele(v).ne || !this.materielsDe(v).includes(k) || this.S.cash < c) return false; this.gain(-c, 'travaux', null, 'smur'); v.eq.push(k); this.emet('bati', v); return true; },
+  livrer(v) { const { k, c } = v.rem; v.rem = null; if (c < 0) this.gain(-c, 'primes', null, 'vente'); v.k = k; this.emet('smur'); this.emet('bati', v); },
+  annulerEchange(v) { // la commande est remboursée en entier
+    if (!v.rem) return false; const c = v.rem.c, F = this.S.fin.cours; v.rem = null; if (c <= 0) return true;
+    if (F.x?.travaux?.smur >= c) { this.S.cash += c; F.d.travaux -= c; F.x.travaux.smur -= c; } else this.gain(c, 'primes', null, 'vente'); return true;
+  },
+  placesMateriel(v) { const n = this.modele(v).ne; return v.rem ? Math.min(n, VEHICULES[v.t][v.rem.k].ne) : n; },
+  auGarage(v) { // de retour et remis en état : l'échange ou la revente demandés en intervention
+    const nom = (v.t === 'hel' ? 'H' : 'A') + (v.pl + 1), l = { x: v.t === 'hel' ? 2 : 8.5 + v.pl * 3, z: 38 };
+    if (v.vend) { this.log('bon', nom + ' est rentré et a été revendu', l); this.vendreVehicule(v); } else if (v.rem) { this.livrer(v); this.log('bon', `${nom} : ${this.modele(v).nom}, prêt à partir`, l); }
+  },
+  materiel(v, k) { const c = this.prixMateriel(v, k); if (v.eq.includes(k) || v.eq.length >= this.placesMateriel(v) || !this.materielsDe(v).includes(k) || this.S.cash < c) return false; this.gain(-c, 'travaux', null, 'smur'); v.eq.push(k); this.emet('bati', v); return true; },
   retirerMateriel(v, k) { if (!v.eq.includes(k)) return false; v.eq = v.eq.filter(a => a !== k); this.gain(Math.round(this.prixMateriel(v, k) * .5), 'primes', null, 'vente'); return true; },
-  vendreVehicule(v) { if (v.e !== 'base') return false; const q = this.S.smur; this.gain(this.valeurVehicule(v), 'primes', null, 'vente'); q.veh = q.veh.filter(a => a !== v); this.emet('smur'); return true; },
+  vendreVehicule(v) { this.annulerEchange(v); if (v.e !== 'base') { v.vend = 1; return true; } const q = this.S.smur; this.gain(this.valeurVehicule(v), 'primes', null, 'vente'); q.veh = q.veh.filter(a => a !== v); this.emet('smur'); return true; },
   repSmur(v) { const S = this.S, r = S.rep, q = S.smur; this.rep(v); q.rep = (q.rep || 0) + S.rep - r; }, // ce que le service d'ambulances apporte à la réputation
   bilanSmur() { // chaque mois, la ville juge la qualité des secours : peu d'appels manqués, patients en bon état
     const q = this.S.smur; if (!q) return; const a = q.mois0 || { prim: 0, rates: 0, sante: 0 }, n = q.st.prim - a.prim, m = q.st.rates - a.rates; q.mois0 = { prim: q.st.prim, rates: q.st.rates, sante: q.st.sante };
@@ -196,7 +208,7 @@ Object.assign(Jeu.prototype, {
     else if (v.e === 'pma') { if (!q.gros) this.renvoyer(v); }
     else if (v.e === 'retour') { if (!v.vide) for (const x of bord) x.s = Math.max(10, x.s - perte(x) * md * (1 - .75 * a.q * Math.min(1, this.soinDe(v, x))) * dt); if (fin) { if (v.vide) this.phase(v, 'remise', 4); else this.deposer(v); } }
     else if (v.e === 'depot') { if (fin) this.phase(v, 'remise', G ? 5 : v.eq.includes('desinf') ? 4 : REMISE); }
-    else if (v.e === 'remise' && fin) { v.c = null; v.vide = 0; this.phase(v, 'base', 0); }
+    else if (v.e === 'remise' && fin) { v.c = null; v.vide = 0; this.phase(v, 'base', 0); this.auGarage(v); }
   },
   renvoyer(v) { v.vide = 1; this.retour(v); },
   quai(v, i = 0) { return v.t === 'hel' ? v.pl ? { x: -5.4, z: 36.5 + i * .3 } : { x: 1, z: 38.4 - i * .9 } : { x: 37.6 + v.pl * 3, z: 39.4 - i * .95 }; }, // où le brancard descend
@@ -219,7 +231,7 @@ Object.assign(Jeu.prototype, {
     q.gros = { id: g.id, nom: g.nom, l: g.l, n: A.n, prime: A.prime, t0: S.t, fin: S.t + 98 + A.n * 2, pma: 0, tout: 0, vic: A.mal.map(m => { const M = MALADIES[m], g = M.grav >= .65 || (M.grav >= .35 && Math.random() < .3) ? 'r' : M.grav >= .35 ? 'o' : 'v'; return { id: this.nid(), m, g, s: g === 'r' ? alea(48, 64) : g === 'o' ? alea(58, 76) : alea(74, 92), e: 'attend', vic: 1, age: Math.floor(alea(9, 76)), f: Math.random() < .5 }; }) };
     this.emet('sirene');
   },
-  victimesPour(v) { return this.S.smur.gros.vic.filter(x => x.e === 'attend' && !(this.modele(v).transp && x.g === 'r')).sort((a, b) => a.s / { r: 1, o: .55, v: .25 }[a.g] - b.s / { r: 1, o: .55, v: .25 }[b.g]); }, // la plus pressée d'abord
+  victimesPour(v) { const g = this.S.smur.gros; if (!g) return []; return g.vic.filter(x => x.e === 'attend' && !(this.modele(v).transp && x.g === 'r')).sort((a, b) => a.s / { r: 1, o: .55, v: .25 }[a.g] - b.s / { r: 1, o: .55, v: .25 }[b.g]); }, // la plus pressée d'abord
   charger(v) { const l = this.victimesPour(v).slice(0, this.modele(v).cap); for (const x of l) x.e = 'bord'; v.c.vic = l; },
   envoyerGros(v, retard = 0) { const q = this.S.smur, g = q.gros; if (!g || !v || !this.libre(v) || !g.vic.some(x => x.e === 'attend')) return false; v.c = { k: 'gros', l: g.l, vic: [], q: 0, t: this.S.t }; v.vide = 0; this.phase(v, 'aller', this.trajet(v, g.l), retard); this.gain(-this.carburant(v, g.l), 'smur', null, 'route'); this.emet('depart', v); return true; },
   mobiliser() { const q = this.S.smur; let n = 0; if (!q.gros) return false; q.gros.tout = 1; for (const v of q.veh) if (this.envoyerGros(v, n * .9)) n++; return n > 0; }, // toute la flotte, avec renvoi automatique
