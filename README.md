@@ -31,6 +31,7 @@ Les soins sont simplifiés pour le jeu : ce n'est pas une source médicale.
 - `node essais/smur.js partie.json 4 6 0,secours,secours+transport,secours+hirondelle` : ce que rapporte une flotte à un même hôpital (`GROS=0` sans les grandes interventions). `SMUR=0` fait jouer le robot sans ambulances.
 - `SCEN=perdition node essais/robot.js normal 20` : le robot joue un poste de la carrière (`cabinet`, `tilleuls`, `col`, `maternite`, `port`, `institut`, `perdition`, `chu`).
 - `node essais/critique.js partie.json 20 equipe` (ou `joueur`) : fréquence et issue des cas critiques.
+- `node essais/absence.js` : la partie s’arrête quand on quitte le jeu ou après trois minutes sans toucher l’écran.
 - `node essais/gestes.js` : un doigt « oublié » par le navigateur ne bloque pas la vue.
 - `SAUVE=/tmp/p.json node essais/robot.js calme 7` puis `node essais/secousses.js /tmp/p.json` (ou le nom d’un poste) : malmène une partie pour chercher des blocages.
 
