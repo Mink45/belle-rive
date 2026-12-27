@@ -462,6 +462,15 @@ class Jeu {
     }
     return true;
   }
+  // Les files d'attente : longueur, temps estimé pour qui arrive maintenant, et ce qui bloque
+  attentes() {
+    const S = this.S, l = []; for (const p of S.pieces) {
+      const P = PIECES[p.t]; if (!P.staff.length || p.t === 'rech') continue; const n = this.lay.get(p.id).n, q = p.q.length, d = p.deb || 0; let c = null;
+      if (P.mach && p.us <= 0) c = { k: 'panne' }; else if (q) { const b = this.besoin(p); P.staff.forEach((r, i) => { const m = b[i] - S.staff.filter(s => s.pi === p.id && s.ri === i).length; if (m > 0 && !c) c = { k: 'staff', r: r.r, spec: r.spec, n: m, dispo: S.staff.some(s => s.role === r.r && (!r.spec || s.spec === r.spec)) }; }); if (!c && p.po.filter(a => a).length >= n) c = { k: 'plein' }; }
+      l.push({ p, q, n, moy: p.qm || 0, s: !q ? 0 : d < .12 ? Infinity : q * P.t / d + q / n * 3, c });
+    }
+    return l;
+  }
   salir(p, c) { if (Math.random() < .0045 * (MALADIES[p.m].sale ? 6 : 1) * (this.fait('hygiene') ? .5 : 1) * (this.prop[c] ? .4 : 1)) { this.S.sale[c] = Math.min(3, (this.S.sale[c] || 0) + 1); this.emet('sale'); } }
 
   pasPiece(r, dt) {
@@ -469,6 +478,7 @@ class Jeu {
     P.staff.forEach((q, i) => { let v = 0, n = 0; for (const s of eq) if (s.ri === i) { n++; v += this.vit(s) * (q.aide && s.spec === q.aide ? 1.2 : 1); } tx = Math.min(tx, v / (r.t === 'accueil' ? Math.max(1, n) : bes[i])); });
     tx = Math.min(tx, 1.9) * (1 + .15 * (r.niv - 1)) * this.effet(r, 'v') * ((r.t === 'accueil' || r.t === 'consult') && this.fait('dossier') ? 1.25 : 1) * (r.t === 'hospi' && this.fait('ambulatoire') ? 1.5 : 1);
     if (P.mach && r.us <= 0) tx = 0; if (r.rep_ && this.S.t - r.rep_ < 1) tx = 0; r.tx = tx;
+    const deb = tx * (r.t === 'accueil' ? eq.length : L.n); r.deb = r.deb === undefined ? deb : r.deb + (deb - r.deb) * Math.min(1, dt / 25); r.qm = r.qm === undefined ? r.q.length : r.qm + (r.q.length - r.qm) * Math.min(1, dt / 180); // cadence et file moyennes, pour l'écran Attente
     if (tx > 0) for (let i = 0; i < L.postes.length && r.q.length; i++) if (!r.po[i] && (r.t !== 'accueil' || eq.some(s => s.sp === i))) {
       let k = -1; for (let j = 0; j < r.q.length; j++) { const a = this.id.get(r.q[j]); if (!a) { r.q.splice(j--, 1); continue; } if (a.e !== 'file') continue; if (a.urg) { if (k < 0 || !this.id.get(r.q[k]).urg || a.sante - (a.vip ? 40 : 0) < this.id.get(r.q[k]).sante - (this.id.get(r.q[k]).vip ? 40 : 0)) k = j; } else if (k < 0) k = j; }
       if (k < 0) break; const a = this.id.get(r.q[k]); r.q.splice(k, 1); this.leverSiege(a); a.vu = r.t; a.e = 'entre'; if (!this.prendre(a, r, i)) { this.quitterPoste(a); r.q.push(a.id); }

@@ -16,18 +16,19 @@
 <link rel="apple-touch-icon" href="icones/icone-180.png">
 <link rel="stylesheet" href="style.css">
 <script>
-// Lancé depuis l'icône, iOS retire la barre d'état de la hauteur de la page : une bande vide reste en bas. On rend au jeu tout l'écran.
+// Lancé depuis l'icône, iOS compte parfois la page sans la hauteur de la barre d'état : une bande vide reste en bas (894 points au lieu de 956 sur un grand iPhone).
+// On impose donc la hauteur de l'écran, et on la garde même quand iOS se met à annoncer la bonne : la retirer ferait revenir la bande.
 (() => {
   if (!navigator.standalone) return;
-  const R = document.documentElement;
-  function plein() {
-    const s = document.createElement('div'); s.style.cssText = 'position:fixed;top:0;bottom:0;visibility:hidden;padding-top:env(safe-area-inset-top,0px)'; R.appendChild(s);
-    const haut = parseFloat(getComputedStyle(s).paddingTop) || 0, h = Math.min(s.getBoundingClientRect().height, innerHeight); s.remove();
-    const c = Math.min(screen.width, screen.height), l = Math.max(screen.width, screen.height), debout = innerWidth <= h, w = debout ? c : l, H = debout ? l : c, manque = H - h;
-    const oui = Math.abs(innerWidth - w) < 2 && manque > 1 && manque <= haut + 4;
-    R.style.setProperty('--plein', H + 'px'); R.classList.toggle('plein', oui); if (scrollX || scrollY) scrollTo(0, 0);
-  }
-  plein(); for (const e of ['resize', 'orientationchange', 'pageshow', 'load']) addEventListener(e, () => { plein(); setTimeout(plein, 350); });
+  const R = document.documentElement, MAX = 72; // aucune barre d'état n'est plus haute ; au-delà, c'est une fenêtre d'iPad ou le clavier
+  let mis = 0;
+  window.PLEIN = () => {
+    if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return; // clavier ouvert
+    const a = Math.min(screen.width, screen.height), b = Math.max(screen.width, screen.height), w = innerWidth, H = Math.abs(w - a) < 2 ? b : Math.abs(w - b) < 2 ? a : 0, h = innerHeight;
+    const v = H && H - h > -2 && H - h <= MAX ? H : 0; if (v !== mis) { mis = v; R.style.setProperty('--plein', v + 'px'); R.classList.toggle('plein', !!v); } if (scrollX || scrollY) scrollTo(0, 0);
+  };
+  PLEIN(); for (const e of ['resize', 'orientationchange', 'pageshow', 'load', 'focus', 'focusout']) addEventListener(e, () => { PLEIN(); setTimeout(PLEIN, 350); });
+  document.addEventListener('visibilitychange', PLEIN); window.visualViewport?.addEventListener('resize', PLEIN); setInterval(PLEIN, 1000); // iOS change parfois d'avis sans prévenir
 })();
 </script>
 </head>
