@@ -60,7 +60,7 @@ Object.assign(Jeu.prototype, {
   critActe(p, r, eq, comp) { // un service vient d'essayer
     const S = this.S, c = p.crit, C = CAUSES[c.c], av = c.s, k = PIECES[r.t].cat === 'diag' ? 'ex' : 'soin'; let b = 0; c.n++; p.derniere = r.id; for (const s of eq) if (!c.eq.includes(s.id)) c.eq.push(s.id);
     if (k === 'ex') { if (C.ex.includes(r.t)) { c.connu = true; b = 1; } if (!p.ex.includes(r.t)) p.ex.push(r.t); }
-    else { const f = this.critFois(p, r.t), v = C.soin[r.t] || 4; b = v < 18 && r.t === 'bloc' && !c.connu ? -8 : v * K * (.74 + .07 * comp) * (c.connu ? 1.3 : 1) * REDITE ** f * (1 + .06 * (r.niv - 1)) * (this.aOpt(r, 'precis') ? 1.08 : 1) * alea(.8, 1.2); c.s = Math.min(100, c.s + b); }
+    else { const f = this.critFois(p, r.t), v = C.soin[r.t] || 4; b = v < 18 && r.t === 'bloc' && !c.connu ? -8 : v * K * (.74 + .07 * comp) * (c.connu ? 1.3 : 1) * REDITE ** f * (1 + .06 * (r.niv - 1)) * (1 + this.bon(r, 'q') + this.bon(r, 'cr')) * alea(.8, 1.2); c.s = Math.min(100, c.s + b); }
     c.l.push({ t: r.t, k, a: Math.round(av), b: Math.round(c.s), r: k === 'ex' ? b : 0, q: (eq.find(s => s.role === 'med') || eq[0] || {}).nom || '' }); if (c.s >= STABLE) return this.critSauve(p); if (c.s <= 0) return this.critMort(p); this.critAttente(p); this.emet('crit', p);
   },
   critClore(p, fin) { const S = this.S, c = p.crit; c.fin = fin; if (S.crit.id === p.id) { S.crit.id = 0; S.crit.proch = S.t + alea(.3, .65) * MOIS * (S.scen ? this.scen().critx || 1 : 1); } S.crit.hist.unshift({ id: p.id, nom: p.nom, age: p.age, m: p.m, c: c.c, l: c.l, fin, j: S.t, auto: c.auto ? 1 : 0 }); S.crit.hist.length = Math.min(S.crit.hist.length, 8); },

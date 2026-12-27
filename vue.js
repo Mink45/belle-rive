@@ -68,16 +68,33 @@ class Vue {
       const ext = (a < 0 || !own[a]) ? 1 : (b < 0 || !own[b]) ? -1 : 0; if (ext && !bas) { const u = ext * (EP + .012), l = [P(u, .5, .14), P(u, .5, .86), P(u, 1.02, .86), P(u, 1.02, .14)]; if ((axe === 'x') === (ext < 0)) f.quad(...l, vit); else f.quad(...l.reverse(), vit); }
     };
     const porte = (axe, x, z, col, l = 1, hh = 1.12) => { const B = (u, y, v, wu, h, wv, k) => axe === 'x' ? f.b(x + u, y, z + v, wu, h, wv, k) : f.b(x + v, y, z + u, wv, h, wu, k); for (const v of [.05, l - .05]) B(0, 0, v, .14, hh, .1, col); B(0, hh, l / 2, .16, .1, l, col); };
-    // options d'équipement : un boîtier par option, posé sur la porte (ou sur le comptoir d'accueil)
-    const boitier = (x, y, z, k) => { f.b(x, y, z, .2, .1, .2, 0xf4f7f6); f.b(x, y + .1, z, .16, .13, .16, D.OPTIONS[k].coul); f.b(x, y + .23, z, .08, .03, .08, 0xffffff); };
-    const boitiers = (r, axe, x, z) => (r.opt || []).forEach((k, i, l) => { const d = .5 + (i - (l.length - 1) / 2) * .27; axe === 'x' ? boitier(x, 1.22, z + d, k) : boitier(x + d, 1.22, z, k); });
+    // équipements : accrochés aux murs hauts de la pièce, sinon au-dessus de la porte (ou sur le comptoir d'accueil). Un point blanc par niveau de modèle
+    const appareil = (B, y, forme, k, n) => {
+      if (forme === 'ecran') { B(.05, y, 0, .06, .27, .38, 0x20363c); B(.085, y + .05, 0, .02, .17, .3, k); B(.1, y + .12, 0, .012, .025, .24, 0xffffff); }
+      else if (forme === 'boite') { B(.08, y, 0, .14, .28, .26, k); B(.155, y + .115, 0, .015, .05, .16, 0xffffff); B(.155, y + .06, 0, .015, .16, .05, 0xffffff); }
+      else if (forme === 'rail') { B(.07, y + .02, 0, .12, .03, .42, 0xdfe7e7); for (const v of [-.13, 0, .13]) B(.07, y + .05, v, .08, .16 + (v ? 0 : .05), .09, v ? k : 0xffffff); }
+      else { B(.04, y + .1, 0, .07, .18, .12, 0xdfe7e7); B(.2, y + .2, 0, .3, .04, .05, 0xc3d0d2); B(.34, y + .08, 0, .14, .14, .2, k); }
+      for (let i = 0; i <= n; i++) B(.04, y - .07, (i - n / 2) * .08, .03, .04, .045, 0xffffff);
+    };
+    const lignes = r => Object.keys(D.EQUIP[r.t] || {}).map((k, i) => [k, i]).filter(([k]) => r.equ?.[k] >= 0).map(([k, i]) => [D.EQUIP[r.t][k][2], D.COUL_EQ[i], r.equ[k]]), portes = new Map();
+    const boitier = (x, y, z, c) => { f.b(x, y, z, .18, .08, .18, 0xf4f7f6); f.b(x, y + .08, z, .14, .12, .14, c); };
+    const accrocher = r => {
+      const l = lignes(r); if (!l.length) return; const places = [];
+      for (const axe of ['z', 'x']) { const s = (axe === 'x' ? ox : oz) > 0 ? 1 : -1, n = axe === 'x' ? r.d : r.w, m = axe === 'x' ? (s > 0 ? r.x : r.x + r.w) : s > 0 ? r.z : r.z + r.d; for (let i = 0; i < n; i++) { const [x, z] = axe === 'x' ? [m, r.z + i] : [r.x + i, m]; if (liste.get(axe + x + ',' + z) === false) places.push([axe, s, x, z]); } }
+      const pas = places.length >= l.length ? 1 : .5, tot = places.length / pas; const saut = pas === 1 ? Math.floor(places.length / l.length) : 1;
+      l.forEach(([forme, c, n], i) => {
+        if (i >= tot) { const q = portes.get(r.id); if (q) { const d = .5 + (i - (l.length - 1) / 2) * .22; q[0] === 'x' ? boitier(q[1], 1.22, q[2] + d, c) : boitier(q[1] + d, 1.22, q[2], c); } return; }
+        const [axe, s, x, z] = places[pas === 1 ? i * saut : i >> 1], v0 = pas === 1 ? .5 : i % 2 ? .75 : .25;
+        appareil((u, y, v, wu, h, wv, k) => axe === 'x' ? f.b(x + s * (EP + u), y, z + v0 + v, wu, h, wv, k) : f.b(x + v0 + v, y, z + s * (EP + u), wv, h, wu, k), .84, forme, c, n);
+      });
+    };
     const C = (x, z) => x >= 0 && z >= 0 && x < W && z < H ? id(x, z) : -1, O = c => c >= 0 && own[c], R2 = c => c >= 0 && piece[c] && !PIECES[G.id.get(piece[c]).t].ouvert;
     for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) for (const axe of ['x', 'z']) {
-      const b = C(x, z), a = axe === 'x' ? C(x - 1, z) : C(x, z - 1); if (!O(a) && !O(b)) continue; if (a >= 0 && b >= 0 && G.passe(a, b)) { if (G.porteDe.get(a) === b || G.porteDe.get(b) === a) { const r = G.id.get(G.porteDe.get(a) === b ? piece[a] : piece[b]); porte(axe, x, z, PIECES[r.t].coul); boitiers(r, axe, x, z); } continue; }
+      const b = C(x, z), a = axe === 'x' ? C(x - 1, z) : C(x, z - 1); if (!O(a) && !O(b)) continue; if (a >= 0 && b >= 0 && G.passe(a, b)) { if (G.porteDe.get(a) === b || G.porteDe.get(b) === a) { const r = G.id.get(G.porteDe.get(a) === b ? piece[a] : piece[b]); porte(axe, x, z, PIECES[r.t].coul); portes.set(r.id, [axe, x, z]); } continue; }
       const pos = (axe === 'x' ? ox : oz) > 0, loin = pos ? a : b, pres = pos ? b : a; liste.set(axe + x + ',' + z, !!(O(loin) && (R2(loin) || !O(pres)))); aFaire.push([axe, x, z, a, b]);
     }
     for (const m of aFaire) mur(...m, liste.get(m[0] + m[1] + ',' + m[2]));
-    for (const r of G.S.pieces) if (r.opt?.length && PIECES[r.t].ouvert) { const c = G.lay.get(r.id).items.find(i => i.k === 'comptoir'); if (c) r.opt.forEach((k, i) => boitier(c.x + Math.cos(c.a) * (i * .27 - .15), .69, c.z - Math.sin(c.a) * (i * .27 - .15), k)); }
+    for (const r of G.S.pieces) if (!PIECES[r.t].ouvert) accrocher(r); else { const l = lignes(r), c = l.length && G.lay.get(r.id).items.find(i => i.k === 'comptoir'); if (c) l.forEach(([, k], i) => boitier(c.x + Math.cos(c.a) * (i * .2 - .3), .69, c.z - Math.sin(c.a) * (i * .2 - .3), k)); }
     porte('z', ENTREE[0], ZE + 1, 0x0b6e69, 2, 1.45); f.b(ENTREE[0] + 1, 1.5, ZE + 1.5, 3.2, .1, 1.3, 0xf7faf9); f.b(ENTREE[0] + 1, 1.45, ZE + 2.13, 3.2, .2, .06, 0x0b6e69); for (const i of [-.5, 2.5]) f.b(ENTREE[0] + i, 0, ZE + 2.05, .08, 1.5, .08, 0xd5dcdd);
     const m = new T.Mesh(f.fin(), this.mat); m.userData.prop = 1; m.castShadow = m.receiveShadow = true; this.murs.add(m);
   }

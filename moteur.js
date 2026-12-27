@@ -1,13 +1,13 @@
 // Règles du jeu, sans affichage. Tout l'état tient dans S (JSON) ; le reste est recalculé.
 (function (R) {
 'use strict';
-const { JOUR, MOIS, LARG: W, PROF: H, AILES, ENTREE, ZE, ROLES, SPECS, TRAITS, PIECES, OPTIONS, OBJETS, MALADIES, RECHERCHES, NIVEAUX, PLANS: PB, EVENEMENTS, PRENOMS, NOMS, MODES } = D;
+const { JOUR, MOIS, LARG: W, PROF: H, AILES, ENTREE, ZE, ROLES, SPECS, TRAITS, PIECES, EQUIP, OBJETS, MALADIES, RECHERCHES, NIVEAUX, PLANS: PB, EVENEMENTS, PRENOMS, NOMS, MODES } = D;
 const N = W * H, id = (x, z) => z * W + x, cx = c => c % W, cz = c => (c / W) | 0;
 const alea = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 const pris = a => a[Math.floor(Math.random() * a.length)];
 const borne = (v, a, b) => v < a ? a : v > b ? b : v;
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1];
-const SEUIL = 80, PROCHE = 5; // certitude pour traiter ; distance à laquelle on peut appeler un patient qui marche encore
+const RIEN = {}, SEUIL = 80, PROCHE = 5; // certitude pour traiter ; distance à laquelle on peut appeler un patient qui marche encore
 
 function creer(mode = 'normal', nom = 'Hôpital Belle-Rive') {
   const S = { v: 1, nom, mode, t: 0, cash: MODES[mode].cash, rep: 200, niv: 1, ailes: [1], pieces: [], objets: [], staff: [], pat: [], cand: [], uid: 1,
@@ -25,7 +25,7 @@ class Jeu {
     this.piece = new Uint16Array(N); this.own = new Uint8Array(N); this.plein = new Uint8Array(N); this.porteDe = new Map(); this.voisins = new Uint8Array(N); this.conf = new Float32Array(N); this.prop = new Uint8Array(N);
     this._g = new Float32Array(N); this._de = new Int32Array(N); this._vu = new Uint32Array(N); this._tour = 0; this.tAff = 0; this.version = 0;
     for (const a of [...S.pieces, ...S.objets, ...S.staff, ...S.pat]) this.id.set(a.id, a);
-    this.refaire(true); for (const p of S.pat) if (p.sg) this.pris.set(p.sg[0] + ':' + p.sg[1], p.id); if (!S.cand.length) this.candidats(); if (this.initSmur) this.initSmur(); if (this.initCrit) this.initCrit(); if (this.initScen) this.initScen();
+    this.refaire(true); for (const p of S.pat) if (p.sg) this.pris.set(p.sg[0] + ':' + p.sg[1], p.id); if (!S.cand.length) this.candidats(); this.initEquip(); if (this.initSmur) this.initSmur(); if (this.initCrit) this.initCrit(); if (this.initScen) this.initScen();
   }
   on(e, f) { (this.ec[e] ||= []).push(f); return this; }
   emet(e, ...a) { for (const f of this.ec[e] || []) f(...a); }
@@ -169,17 +169,37 @@ class Jeu {
   peutNiveau(p) { const P = PIECES[p.t]; return P.t > 0 && P.staff.length && p.niv < 3 && this.fait(p.niv === 1 ? 'equip2' : 'equip3'); }
   moderniser(p) { const c = this.prixNiveau(p); if (!this.peutNiveau(p) || this.S.cash < c) return false; this.gain(-c, 'travaux', p, 'niv'); p.niv++; p.us = 100; this.emet('bati', p); return true; }
 
-  // Options d'équipement
-  aOpt(p, k) { return !!p.opt && p.opt.includes(k); }
-  effet(p, c) { return (p.opt || []).reduce((t, k) => t * OPTIONS[k][c], 1); }
-  optionsDe(t) { const P = PIECES[t]; return !P.t || !P.staff.length ? [] : t === 'accueil' ? ['vite', 'confort'] : Object.keys(OPTIONS).filter(k => k !== 'robuste' || P.mach); }
-  prixOption(p, k) { return Math.round(PIECES[p.t].prix * OPTIONS[k].prix / 50) * 50; }
-  peutOption(p, k) { return this.S.niv >= 2 && this.optionsDe(p.t).includes(k) && !this.aOpt(p, k) && (p.opt || []).length < p.niv; }
-  equiper(p, k) { const c = this.prixOption(p, k); if (!this.peutOption(p, k) || this.S.cash < c) return false; this.gain(-c, 'travaux', p, 'option'); (p.opt ||= []).push(k); this.emet('plan'); this.emet('bati', p); return true; }
-  desequiper(p, k) { if (!this.aOpt(p, k)) return false; p.opt = p.opt.filter(a => a !== k); this.gain(Math.round(this.prixOption(p, k) * .5), 'primes', p, 'vente'); this.emet('plan'); return true; }
-  revente(p) { return Math.round(this.coutPiece(p) * .5 + (p.opt || []).reduce((t, k) => t + this.prixOption(p, k) * .5, 0)); }
-  entretienPiece(p) { return (60 + PIECES[p.t].prix * .015 * p.niv) * (this.aOpt(p, 'econome') ? .5 : 1); }
-  confort() { return Math.round(this.S.pieces.reduce((t, p) => t + (this.aOpt(p, 'confort') ? PIECES[p.t].prix * .07 : 0), 0)); }
+  // Équipements : p.equ = { ligne : n° du modèle }. Une seule machine par ligne ; changer de modèle reprend l'ancien à 60 %.
+  bons(p) { // somme des effets de la pièce, gardée tant que ses équipements ne changent pas
+    if (!p.equ) return RIEN; const m = this._bons ||= new Map(), c = m.get(p.id); if (c && c.de === p.equ) return c.b; const b = { nu: 1 };
+    for (const k in p.equ) { const e = EQUIP[p.t][k][3][p.equ[k]][3]; for (const x in e) if (x === 'us') b.nu *= 1 - e.us; else b[x] = (b[x] || 0) + e[x]; } m.set(p.id, { de: p.equ, b }); return b;
+  }
+  bon(p, x) { return this.bons(p)[x] || 0; }
+  usure(p) { return this.bons(p).nu ?? 1; }
+  installe(p, k) { return p.equ?.[k] ?? -1; }
+  prixEquip(t, k, i) { return i < 0 ? 0 : Math.max(150, Math.round(PIECES[t].prix * EQUIP[t][k][3][i][1] / 50) * 50); }
+  repriseEquip(p, k) { return Math.round(this.prixEquip(p.t, k, this.installe(p, k)) * .6); }
+  coutEquip(p, k, i) { return this.prixEquip(p.t, k, i) - this.repriseEquip(p, k); } // négatif : on vous rend la différence
+  aNiveaux(t) { return PIECES[t].t > 0 && PIECES[t].staff.length > 0; }
+  equipOuvert(p, k, i) { const n = EQUIP[p.t][k][3][i][2]; return this.S.niv >= 2 && (this.aNiveaux(p.t) ? p.niv >= n : this.S.niv >= n + 1); }
+  equiper(p, k, i) { const c = this.coutEquip(p, k, i); if (this.installe(p, k) === i || !this.equipOuvert(p, k, i) || this.S.cash < c) return false; this.payer_(c, p); p.equ = { ...p.equ, [k]: i }; this.emet('plan'); this.emet('bati', p); return true; }
+  payer_(c, p) { if (c > 0) this.gain(-c, 'travaux', p, 'option'); else if (c < 0) this.gain(-c, 'primes', p, 'vente'); }
+  desequiper(p, k) { if (this.installe(p, k) < 0) return false; this.gain(this.repriseEquip(p, k), 'primes', p, 'vente'); const { [k]: _, ...e } = p.equ; p.equ = Object.keys(e).length ? e : null; this.emet('plan'); return true; }
+  // Copier les équipements d'une pièce sur une autre du même type, sans jamais remplacer un modèle plus avancé.
+  copieEquip(de, p) { const l = []; let c = 0, bloq = 0; for (const k in de.equ || {}) { const i = de.equ[k], a = this.installe(p, k); if (a === i || (a >= 0 && this.prixEquip(p.t, k, a) > this.prixEquip(p.t, k, i))) continue; if (!this.equipOuvert(p, k, i)) { bloq++; continue; } l.push([k, i]); c += this.coutEquip(p, k, i); } return { l, c, bloq }; }
+  copierEquip(de, ps) { const o = ps.map(p => [p, this.copieEquip(de, p)]), c = o.reduce((t, [, q]) => t + q.c, 0); if (!o.some(([, q]) => q.l.length) || this.S.cash < c) return false; for (const [p, q] of o) if (q.l.length) { this.payer_(q.c, p); p.equ = { ...p.equ, ...Object.fromEntries(q.l) }; } this.emet('plan'); this.emet('bati', o[0][0]); return true; }
+  // Copier une pièce entière : mêmes dimensions, même niveau, mêmes équipements.
+  coutCopie(p) { let c = 0; for (let n = 1; n < p.niv; n++) c += this.prixNiveau({ t: p.t, niv: n }); for (const k in p.equ || {}) c += this.prixEquip(p.t, k, p.equ[k]); return c; }
+  copierPiece(p, x, z, w, d, r) { const sup = this.coutCopie(p); if (this.S.cash < this.cout(p.t, w, d) + sup) return null; const q = this.construire(p.t, x, z, w, d, r); if (!q) return null; if (sup) this.gain(-sup, 'travaux', q, 'copie'); q.niv = p.niv; if (p.equ) q.equ = { ...p.equ }; this.emet('plan'); return q; }
+  initEquip() { // parties d'avant le catalogue : chaque option devient un ou plusieurs équipements d'effet au moins comparable, sinon remboursée
+    const X = { vite: ['v', .3, .19], robuste: ['us', .15, .5], precis: ['q', .3, .055], confort: ['cf', .3, 7], econome: ['eco', .3, .1] }; let n = 0;
+    for (const p of this.S.pieces) { if (!p.opt) continue; for (const o of p.opt) { const [x, pr, but] = X[o] || []; if (!x) continue; let du = PIECES[p.t].prix * pr; n++;
+      while (this.bon(p, x) < but && !(x === 'us' && this.usure(p) <= .5)) { let m = null; for (const k in EQUIP[p.t]) if (this.installe(p, k) < 0) EQUIP[p.t][k][3].forEach(([, , , e], i) => { if (!e[x]) return; const s = this.bon(p, x) + e[x] >= but ? 1e6 - this.prixEquip(p.t, k, i) : e[x]; if (!m || s > m[2]) m = [k, i, s]; }); if (!m) break; p.equ = { ...p.equ, [m[0]]: m[1] }; du -= this.prixEquip(p.t, m[0], m[1]); }
+      this.S.cash += Math.max(0, Math.round(du)); } delete p.opt; }
+    if (n) this.S.eqNeuf = n;
+  }
+  revente(p) { return Math.round(this.coutPiece(p) * .5 + Object.keys(p.equ || {}).reduce((t, k) => t + this.repriseEquip(p, k), 0)); }
+  entretienPiece(p) { return (60 + PIECES[p.t].prix * .015 * p.niv); }
 
   // --- Argent, réputation, moral ----------------------------------------------
   // cat : grande catégorie ; sous : détail affiché dans Finances (par défaut la pièce concernée, sinon « événement »)
@@ -190,7 +210,7 @@ class Jeu {
   satisf() { const a = this.S.st.sat; return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 70; }
   hygiene() { let n = 0; for (const c in this.S.sale) n += this.S.sale[c]; return Math.round(borne(100 - 100 * n / (this.S.ailes.length * 16 + 10), 0, 100)); }
   toutNettoyer() { this.S.sale = {}; this.emet('sale'); }
-  user(v) { for (const p of this.S.pieces) if (PIECES[p.t].mach) p.us = borne(p.us - v * (v > 0 ? Math.min(1, this.effet(p, 'us')) : 1), 1, 100); }
+  user(v) { for (const p of this.S.pieces) if (PIECES[p.t].mach) p.us = borne(p.us - v * (v > 0 ? this.usure(p) : 1), 1, 100); }
   vague(m, j) { this.S.vagues.push({ m, fin: this.S.t + j * JOUR }); }
   fait(r) { return this.S.rech.faits.includes(r); }
   nbPieces(t) { return this.S.pieces.filter(p => p.t === t).length; }
@@ -202,11 +222,11 @@ class Jeu {
   tauxConso() { return .06 * (this.S.niv - 1); }
   admin() { return 1200 * (this.S.niv - 1) * this.S.niv; }
   masse() { return this.S.staff.reduce((t, s) => t + s.sal, 0); }
-  entretien() { return Math.round(this.S.pieces.reduce((t, p) => t + this.entretienPiece(p), 0) + this.S.ailes.length * 350) + this.confort(); }
+  entretien() { return Math.round(this.S.pieces.reduce((t, p) => t + this.entretienPiece(p), 0) + this.S.ailes.length * 350); }
   // Ce qui sera prélevé en fin de mois, détaillé : { catégorie: { sous-catégorie: montant } }
   prevision() {
     const S = this.S, act = ['consultations', 'examens', 'soins', 'urgences'].reduce((t, k) => t + (S.fin.cours.r[k] || 0), 0) - (S.fin.cours.eco || 0), bat = S.ailes.length * 350, sal = {}; for (const s of S.staff) sal[s.role] = (sal[s.role] || 0) + s.sal;
-    return { salaires: sal, consommables: { conso: Math.round(act * this.tauxConso()) }, administration: { admin: S.niv > 1 ? this.admin() : 0 }, entretien: { pieces: this.entretien() - bat - this.confort(), bat, confort: this.confort() }, interets: { pret: Math.round((S.pret || 0) * .01) }, smur: { equipages: S.smur ? this.equipages() : 0 } };
+    return { salaires: sal, consommables: { conso: Math.round(act * this.tauxConso()) }, administration: { admin: S.niv > 1 ? this.admin() : 0 }, entretien: { pieces: this.entretien() - bat, bat }, interets: { pret: Math.round((S.pret || 0) * .01) }, smur: { equipages: S.smur ? this.equipages() : 0 } };
   }
   finMois() {
     const S = this.S, P = this.prevision(); for (const k in P) for (const q in P[k]) if (P[k][q]) this.gain(-P[k][q], k, null, q);
@@ -324,11 +344,11 @@ class Jeu {
     }
     if (s.e === 'repos') {
       if (marche) return; if (s.pp && !s.pose) this.installer(s, this.id.get(s.pp[0]), s.pp[1]);
-      s.en = Math.min(100, s.en + dt * (s.pp ? 4.2 : 1.6)); if (s.pp) s.mo = Math.min(100, s.mo + dt * .25); if (s.en >= 97) { if (s.pp) this.sortir(s); this.liberer(s); } return;
+      const rp = s.pp && this.id.get(s.pp[0]); s.en = Math.min(100, s.en + dt * (rp ? 4.2 * (1 + this.bon(rp, 'rec')) : 1.6)); if (rp) s.mo = Math.min(100, s.mo + dt * .25 * (1 + this.bon(rp, 'mo'))); if (s.en >= 97) { if (s.pp) this.sortir(s); this.liberer(s); } return;
     }
     if (s.e === 'poste') {
       const p = this.id.get(s.pi); if (!p) return this.liberer(s); const occ = p.po.some(a => a), act = p.t === 'rech' ? S.rech.cours : occ;
-      s.en = Math.max(0, s.en - dt * (act ? .4 : .1) * erg);
+      s.en = Math.max(0, s.en - dt * (act ? .4 : .1) * erg * (1 - this.bon(p, 'fat')));
       if (s.en < 26 && (!occ || p.po.length > 1 || s.en < 9)) return this.pause(s);
       if (marche) return; const q = this.lay.get(p.id).staff[s.ri][s.sp]; if (!q) return this.placer(s, p);
       if (!s.la) { s.la = true; s.x = q.x; s.z = q.z; s.a = q.a; s.pose = q.pose === 'assis' ? 'assis' : 'travail'; s.py = 0; }
@@ -344,7 +364,7 @@ class Jeu {
   pause(s) { if (s.faim > 45 && this.manger(s)) return; this.liberer(s); s.e = 'repos'; const m = this.posteLibre('repos', s); if (m) this.prendre(s, m[0], m[1]); }
   pasForm(s, dt, marche) {
     if (marche) return; if (!s.pp) { const m = this.posteLibre('form', s); if (!m) return; s.e = 'forme'; this.prendre(s, m[0], m[1]); return; }
-    if (!s.pose) this.installer(s, this.id.get(s.pp[0]), s.pp[1]); if ((s.form.av += dt) < s.form.t) return;
+    if (!s.pose) this.installer(s, this.id.get(s.pp[0]), s.pp[1]); if ((s.form.av += dt * (1 + this.bon(this.id.get(s.pp[0]), 'v'))) < s.form.t) return;
     if (s.form.sp) { s.spec = s.form.sp; s.sal = Math.round(s.sal * 1.15 / 10) * 10; this.log('bon', s.nom + ' est désormais ' + SPECS[s.spec].nom.toLowerCase(), s); } else { s.comp = Math.min(5, s.comp + 1); s.xp = 0; this.log('bon', s.nom + ' termine sa formation', s); }
     s.mo = Math.min(100, s.mo + 15); s.form = null; this.sortir(s); this.liberer(s);
   }
@@ -376,7 +396,7 @@ class Jeu {
     p.x = urg ? ENTREE[1] + .5 + alea(-.6, .6) : Math.random() < .5 ? 3 : W - 3; p.z = urg ? ZE + 5.5 : ZE + (this.S.smur ? this.S.smur.heli && p.x < 9 ? alea(1.2, 1.8) : alea(1.3, 2.9) : alea(3, 6.5)); if (o) Object.assign(p, o); else if (plan && this.S.smur) p.sante = Math.min(100, p.sante + 3 * this.S.smur.veh.length); this.S.pat.push(p); this.id.set(p.id, p); if (o && o.cert >= 100) this.suite(p); else this.orienter(p, urg ? 'sau' : 'accueil'); return p;
   }
   meilleure(t, p) {
-    let b = null, bs = 1e9; for (const r of this.S.pieces) if (r.t === t) { const n = this.lay.get(r.id).n, occ = r.po.reduce((a, c) => a + (c ? 1 : 0), 0), s = (r.q.length + occ) / n * PIECES[t].t / (1 + .15 * r.niv) / this.effet(r, 'v') + Math.hypot(r.x - p.x, r.z - p.z) * .12 + (r.us <= 0 && PIECES[t].mach ? 40 : 0); if (s < bs) { bs = s; b = r; } } return b;
+    let b = null, bs = 1e9; for (const r of this.S.pieces) if (r.t === t) { const n = this.lay.get(r.id).n, occ = r.po.reduce((a, c) => a + (c ? 1 : 0), 0), s = (r.q.length + occ) / n * PIECES[t].t / (1 + .15 * r.niv) / (1 + this.bon(r, 'v')) + Math.hypot(r.x - p.x, r.z - p.z) * .12 + (r.us <= 0 && PIECES[t].mach ? 40 : 0); if (s < bs) { bs = s; b = r; } } return b;
   }
   orienter(p, t) {
     this.quitterFile(p); const r = this.meilleure(t, p);
@@ -413,7 +433,7 @@ class Jeu {
     if (gu) { S.st.gueris++; S.st.mal[p.m] = (S.st.mal[p.m] || 0) + 1; if (p.urg) S.st.urgOk++; if (MALADIES[p.m].bebe) { S.st.nes++; p.bebe = 1; } this.rep((p.net ? .35 : 0) + (p.urg ? 2.6 : 1.1) * (.4 + sat / 100) + (MALADIES[p.m].niv - 1) * .25); this.emet('gueri', p); }
     else if (issue === 'fache') { S.st.partis++; this.rep(-3.4); this.emet('fache', p); } else if (issue === 'echec') { S.st.echecs++; this.rep(-2.4); }
     if (S.plan && p.plan) this.suiviPlan(p, gu); this.buts();
-    const m = gu && !p.bebe && Math.random() < .5 && this.posteLibre('cafe', p); if (m && this.prendre(p, m[0], m[1])) { p.tq = 7; return; } if (m) this.sortir(p); // un repas avant de rentrer
+    const m = gu && !p.bebe && Math.random() < .5 && this.posteLibre('cafe', p); if (m && this.prendre(p, m[0], m[1])) { p.tq = 7 / (1 + this.bon(m[0], 'v')); return; } if (m) this.sortir(p); // un repas avant de rentrer
     this.versSortie(p);
   }
   versSortie(p) {
@@ -435,24 +455,24 @@ class Jeu {
   charge(t) { const r = this.S.pieces.filter(p => p.t === t); return Math.min(...r.map(p => (p.q.length + p.po.filter(a => a).length) / this.lay.get(p.id).n * PIECES[t].t + (p.us <= 0 ? 60 : 0))); }
   acte(p, r, eq) { // fin d'un acte dans une pièce
     const S = this.S, P = PIECES[r.t], M = MALADIES[p.m], c = eq.length ? eq.reduce((t, s) => t + s.comp, 0) / eq.length : 3;
-    S.st.actes[r.t] = (S.st.actes[r.t] || 0) + 1; r.n++; const v = Math.round(P.tarif * 1.68 * S.prix * MODES[S.mode].rev * (p.plan ? 1.1 : 1) * (this.aOpt(r, 'confort') ? 1.08 : 1)); if (v) { if (this.aOpt(r, 'econome')) S.fin.cours.eco = (S.fin.cours.eco || 0) + v * .15; this.gain(v, P.cat === 'diag' ? 'examens' : r.t === 'consult' ? 'consultations' : r.t === 'sau' || p.urg ? 'urgences' : 'soins', r); r.gain += v; p.paye += v; }
+    S.st.actes[r.t] = (S.st.actes[r.t] || 0) + 1; r.n++; const v = Math.round(P.tarif * 1.68 * S.prix * MODES[S.mode].rev * (p.plan ? 1.1 : 1) * (1 + this.bon(r, 'tf'))); if (v) { if (this.bon(r, 'eco')) S.fin.cours.eco = (S.fin.cours.eco || 0) + v * this.bon(r, 'eco'); this.gain(v, P.cat === 'diag' ? 'examens' : r.t === 'consult' ? 'consultations' : r.t === 'sau' || p.urg ? 'urgences' : 'soins', r); r.gain += v; p.paye += v; }
     for (const s of eq) { this.xp(s, 1.6 + P.t * .12); if (s.tr.includes('humain')) p.bonus = 14; }
-    if (r.opt?.length) p.conf = borne((p.conf || 0) + (this.aOpt(r, 'confort') ? 7 : 0) - (this.aOpt(r, 'vite') && !P.mach ? 4 : 0), -12, 18);
-    const net = this.aOpt(r, 'precis'); if (net) p.net = 1; // soins d'excellence : la réputation en profite
-    if (P.mach) { r.us = Math.max(0, r.us - 2.4 * this.effet(r, 'us') * (this.fait('predictif') ? .5 : 1) / (1 + .25 * (r.niv - 1))); if (this.S.niv > 1 && Math.random() < PANNE * (this.S.mode === 'calme' ? .6 : 1) * (1 - r.us / 100) * this.effet(r, 'us') * (this.fait('predictif') ? .5 : 1) / (1 + .25 * (r.niv - 1))) r.us = 0; if (r.us <= 0) this.log('mal', P.nom + ' en panne', { x: r.x + r.w / 2, z: r.z + r.d / 2, id: r.id }); }
+    const net = this.bon(r, 'q'), cf = this.bon(r, 'cf'); if (cf) p.conf = Math.min(14, (p.conf || 0) + cf);
+    if (net) p.net = Math.min(1, (p.net || 0) + net * 12); // soins d'excellence : la réputation en profite
+    if (P.mach) { r.us = Math.max(0, r.us - 2.4 * this.usure(r) * (this.fait('predictif') ? .5 : 1) / (1 + .25 * (r.niv - 1))); if (this.S.niv > 1 && Math.random() < PANNE * (this.S.mode === 'calme' ? .6 : 1) * (1 - r.us / 100) * this.usure(r) * (this.fait('predictif') ? .5 : 1) / (1 + .25 * (r.niv - 1))) r.us = 0; if (r.us <= 0) this.log('mal', P.nom + ' en panne', { x: r.x + r.w / 2, z: r.z + r.d / 2, id: r.id }); }
     this.quitterPoste(p); p.pi = 0; p.da = 0; p.pat = Math.min(100, p.pat + 14); if (p.crit && !p.crit.fin) return this.critActe(p, r, eq, c);
     if (r.t === 'accueil') return this.orienter(p, 'consult');
-    if (r.t === 'consult') { p.cert = Math.min(100, M.fac + 14 + c * 5 + (net ? 9 : 0) + alea(-6, 8)); return this.suite(p); }
-    if (r.t === 'sau') { p.stab = 1; if (p.gros) this.suiviGros(p, true); p.sante = Math.min(100, Math.max(p.sante, 62) + 14 + c * 3); p.cert = Math.min(100, M.fac + 24 + c * 5 + (net ? 9 : 0) + (p.pre || 0)); if (this.declencher && this.declencher(p)) return; return this.suite(p); }
-    if (P.cat === 'diag') { p.ex.push(r.t); p.cert = Math.min(100, p.cert + (M.ex.indexOf(r.t) === 0 ? 50 : 40) * (.82 + .05 * c) + r.niv * 3 + (net ? 12 : 0)); return this.suite(p); }
+    if (r.t === 'consult') { p.cert = Math.min(100, M.fac + 14 + c * 5 + net * 150 + alea(-6, 8)); return this.suite(p); }
+    if (r.t === 'sau') { p.stab = 1; if (p.gros) this.suiviGros(p, true); p.sante = Math.min(100, Math.max(p.sante, 62) + 14 + c * 3 + this.bon(r, 'sa')); p.cert = Math.min(100, M.fac + 24 + c * 5 + net * 150 + (p.pre || 0)); if (this.declencher && this.declencher(p)) return; return this.suite(p); }
+    if (P.cat === 'diag') { p.ex.push(r.t); p.cert = Math.min(100, p.cert + (M.ex.indexOf(r.t) === 0 ? 50 : 40) * (.82 + .05 * c) + r.niv * 3 + net * 200); return this.suite(p); }
     p.sante = Math.min(100, p.sante + 45); p.et++; if (p.et < M.soin.length) return this.suite(p);
-    const soigneux = eq.some(s => s.tr.includes('soigneux')) ? .05 : 0, ch = Math.min(.99, (.81 + .034 * c + .03 * (r.niv - 1) + (net ? .06 : 0) + soigneux + (r.t === 'pharma' ? .04 : 0)) * (.72 + .28 * p.cert / 100) - (this._hyg < 60 ? (60 - this._hyg) / 500 : 0) * (this.gelPres(r) ? .3 : 1));
+    const soigneux = eq.some(s => s.tr.includes('soigneux')) ? .05 : 0, ch = Math.min(.99, (.81 + .034 * c + .03 * (r.niv - 1) + net + soigneux + (r.t === 'pharma' ? .04 : 0)) * (.72 + .28 * p.cert / 100) - (this._hyg < 60 ? (60 - this._hyg) / 500 : 0) * (this.gelPres(r) ? .3 : 1));
     if (p.critok || Math.random() < ch) return this.partir(p, 'gueri');
     if (!p.essai) { p.essai = 1; p.et--; p.pat *= .8; this.emet('rechute', p); return this.suite(p); }
     if (M.grav > .2 && this.declencher && this.declencher(p, true)) return;
     if (M.grav > .3 && Math.random() < .4) return this.mourir(p); this.partir(p, 'echec');
   }
-  gelPres(r) { return this.S.objets.some(o => o.t === 'gel' && o.x >= r.x - 4 && o.x <= r.x + r.w + 4 && o.z >= r.z - 4 && o.z <= r.z + r.d + 4); }
+  gelPres(r) { return this.bon(r, 'hy') || this.S.objets.some(o => o.t === 'gel' && o.x >= r.x - 4 && o.x <= r.x + r.w + 4 && o.z >= r.z - 4 && o.z <= r.z + r.d + 4); }
   pasPatient(p, dt) {
     const S = this.S, M = MALADIES[p.m], md = MODES[S.mode], marche = this.avance(p, dt, p.urg || p.couche ? 3.1 : p.age > 65 ? 1.75 : 2.15);
     if (p.e === 'mort') { if (S.t - p.fin > 6) p.e = 'sorti'; return; }
@@ -475,7 +495,7 @@ class Jeu {
     if (!marche && p.sg && !p.pose) { const s = this.sieges.find(q => q.o === p.sg[0] && q.c === p.sg[1]); if (s) { p.x = s.x; p.z = s.z; p.a = s.a; p.pose = 'assis'; p.py = 0; } else p.sg = null; }
     if (marche) return; p.att += dt;
     if (!p.urg && !p.couche) {
-      const cf = this.conf[this.caseDe(p)]; p.pat -= dt * .5 * md.pat * (p.pose === 'assis' ? .55 : 1) / (1 + cf * .07) * (this._hyg < 50 ? 1.3 : 1) * (p.soif > 88 ? 1.4 : 1) * (p.wc > 88 ? 1.5 : 1);
+      const cf = this.conf[this.caseDe(p)]; p.pat -= dt * .5 * md.pat * (1 - Math.min(.6, this.bon(r, 'pat'))) * (p.pose === 'assis' ? .55 : 1) / (1 + cf * .07) * (this._hyg < 50 ? 1.3 : 1) * (p.soif > 88 ? 1.4 : 1) * (p.wc > 88 ? 1.5 : 1);
       if (p.pat <= 0) { this.log('mal', p.nom + ' repart sans soins, lassé d’attendre', p); return this.partir(p, 'fache'); }
       if ((p.tb = (p.tb || 0) - dt) < 0) { p.tb = 4; if (p.wc > 62) this.besoinDe(p, 'wc'); else if (p.soif > 62) this.besoinDe(p, 'soif'); else if (p.soif > 35 && this.tempsManger(p, r)) this.besoinDe(p, 'cafe'); }
       if ((p.tw += dt) > 25) { p.tw = 0; const m = this.meilleure(r.t, p); if (m && m !== r && m.q.length + 2 < r.q.indexOf(p.id)) this.orienter(p, r.t); else if (!p.sg) this.attendre(p, r); }
@@ -486,17 +506,17 @@ class Jeu {
     return r.q.indexOf(p.id) / this.lay.get(r.id).n * PIECES[r.t].t > 9 + d * 1.4 ? m : null;
   }
   servir(p, r, v) { // un repas servi à la cafétéria r
-    const m = r.mois ||= { n: 0, pers: 0, v: 0 }; m.n++; if (p.role) m.pers++; m.v += v; this.gain(v, 'boutique', p, 'cafe');
+    const m = r.mois ||= { n: 0, pers: 0, v: 0 }; m.n++; if (p.role) m.pers++; v = Math.round(v * (1 + this.bon(r, 'tf'))); m.v += v; if (!p.role && this.bon(r, 'cf')) p.conf = Math.min(14, (p.conf || 0) + this.bon(r, 'cf')); this.gain(v, 'boutique', p, 'cafe');
   }
   besoinDe(p, b) {
-    if (b === 'wc') { const m = this.posteLibre('wc', p); if (!m) return; this.leverSiege(p); p.e = 'besoin'; p.bs = 'wc'; p.tq = 4; this.prendre(p, m[0], m[1]); return; }
-    const c = (b === 'cafe' || this.tempsManger(p, this.id.get(p.pi))) && this.posteLibre('cafe', p); if (c) { this.leverSiege(p); p.e = 'besoin'; p.bs = 'cafe'; p.tq = 7; this.prendre(p, c[0], c[1]); return; }
+    if (b === 'wc') { const m = this.posteLibre('wc', p); if (!m) return; this.leverSiege(p); p.e = 'besoin'; p.bs = 'wc'; p.tq = 4 / (1 + this.bon(m[0], 'v')); this.prendre(p, m[0], m[1]); return; }
+    const c = (b === 'cafe' || this.tempsManger(p, this.id.get(p.pi))) && this.posteLibre('cafe', p); if (c) { this.leverSiege(p); p.e = 'besoin'; p.bs = 'cafe'; p.tq = 7 / (1 + this.bon(c[0], 'v')); this.prendre(p, c[0], c[1]); return; }
     let o = null, bd = 20; for (const q of this.S.objets) if (OBJETS[q.t].soif) { const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; o = q; } } if (!o) return;
     const f = [[0, 1], [1, 0], [0, -1], [-1, 0]][o.r], k = id(o.x + f[0], o.z + f[1]); if (this.plein[k] || this.piece[k]) return; this.leverSiege(p); p.e = 'besoin'; p.bs = 'soif'; p.tq = 2.5; this.aller(p, k);
   }
   pasBesoin(p, dt, marche) {
     if (marche) return; if (p.pp && !p.pose) { const r = this.id.get(p.pp[0]); if (r) this.installer(p, r, p.pp[1]); } if ((p.tq -= dt) > 0) return;
-    if (p.bs === 'wc') p.wc = 0; else { p.soif = 0; p.pat = Math.min(100, p.pat + (p.bs === 'cafe' ? 22 : 8)); const r = p.bs === 'cafe' && p.pp && this.id.get(p.pp[0]); if (r) this.servir(p, r, PIECES.cafe.tarif); else this.gain(OBJETS.distrib.tarif, 'boutique', p, 'distrib'); }
+    if (p.bs === 'wc') { p.wc = 0; const r = p.pp && this.id.get(p.pp[0]), cf = r ? this.bon(r, 'cf') : 0; if (cf) p.conf = Math.min(14, (p.conf || 0) + cf); } else { p.soif = 0; p.pat = Math.min(100, p.pat + (p.bs === 'cafe' ? 22 : 8)); const r = p.bs === 'cafe' && p.pp && this.id.get(p.pp[0]); if (r) this.servir(p, r, PIECES.cafe.tarif); else this.gain(OBJETS.distrib.tarif, 'boutique', p, 'distrib'); }
     if (p.pp) this.sortir(p); p.e = 'file'; const r = this.id.get(p.pi); if (r) this.attendre(p, r);
   }
   avance(a, dt, v) { // déplacement le long du chemin ; vrai tant que ça marche
@@ -521,7 +541,7 @@ class Jeu {
   pasPiece(r, dt) {
     const P = PIECES[r.t]; if (!P.staff.length || r.t === 'rech') return; const L = this.lay.get(r.id), eq = r.eq_ = this.S.staff.filter(s => s.pi === r.id && s.la), bes = this.besoin(r); let tx = 9;
     P.staff.forEach((q, i) => { let v = 0, n = 0; for (const s of eq) if (s.ri === i) { n++; v += this.vit(s) * (q.aide && s.spec === q.aide ? 1.2 : 1); } tx = Math.min(tx, v / (r.t === 'accueil' ? Math.max(1, n) : bes[i])); });
-    tx = Math.min(tx, 1.9) * (1 + .15 * (r.niv - 1)) * this.effet(r, 'v') * ((r.t === 'accueil' || r.t === 'consult') && this.fait('dossier') ? 1.25 : 1) * (r.t === 'hospi' && this.fait('ambulatoire') ? 1.5 : 1);
+    tx = Math.min(tx, 1.9) * (1 + .15 * (r.niv - 1)) * (1 + this.bon(r, 'v')) * ((r.t === 'accueil' || r.t === 'consult') && this.fait('dossier') ? 1.25 : 1) * (r.t === 'hospi' && this.fait('ambulatoire') ? 1.5 : 1);
     if (P.mach && r.us <= 0) tx = 0; if (r.rep_ && this.S.t - r.rep_ < 1) tx = 0; r.tx = tx;
     const deb = tx * (r.t === 'accueil' ? eq.length : L.n); r.deb = r.deb === undefined ? deb : r.deb + (deb - r.deb) * Math.min(1, dt / 25); const qp = this.presents(r); r.qm = r.qm === undefined ? qp : r.qm + (qp - r.qm) * Math.min(1, dt / 180); // cadence et file moyennes, pour l'écran Attente
     if (tx > 0) for (let i = 0; i < L.postes.length && r.q.length; i++) if (!r.po[i] && (r.t !== 'accueil' || eq.some(s => s.sp === i))) {
@@ -541,7 +561,7 @@ class Jeu {
   rechOk(k) { const q = RECHERCHES[k]; return !this.fait(k) && this.S.niv >= q.niv && q.pre.every(p => this.fait(p)); }
   lancer(k) { if (!this.rechOk(k)) return false; this.S.rech.cours = k; this.tAff = 0; return true; }
   chercher(v) { const q = this.S.rech; if (!q.cours) return; q.av[q.cours] = (q.av[q.cours] || 0) + v; if (q.av[q.cours] < RECHERCHES[q.cours].cout) return; const k = q.cours; q.faits.push(k); q.cours = null; this.log('bon', 'Recherche terminée : ' + RECHERCHES[k].nom); this.rep(8); this.garantir(); this.emet('trouve', k); this.buts(); }
-  debitRech() { let v = 0; for (const s of this.S.staff) if (s.pi && s.la && this.id.get(s.pi).t === 'rech') v += this.vit(s) * .62 * (1 + .1 * (this.id.get(s.pi).niv - 1)); return v; }
+  debitRech() { let v = 0; for (const s of this.S.staff) if (s.pi && s.la && this.id.get(s.pi).t === 'rech') v += this.vit(s) * .62 * (1 + this.bon(this.id.get(s.pi), 'v')) * (1 + .1 * (this.id.get(s.pi).niv - 1)); return v; }
   buts() { const S = this.S; if (S.fini) return; const n = NIVEAUX[S.niv - 1]; if (!n.but.every(b => { const [a, t] = b.f(this); return a >= t; })) return; this.gain(n.prime, 'primes', null, 'certif'); this.rep(12); if (n.fin) S.fini = true; else { S.niv++; } this.garantir(); this.emet('niveau', n); }
   repondre(i) { // choix d'un événement ou d'un plan blanc
     const S = this.S, A = S.att; if (!A) return ''; S.att = null;

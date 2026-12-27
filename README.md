@@ -10,7 +10,7 @@ Trois parties libres possibles, plus une par poste de la carrière, sauvegardée
 
 ## Contenu
 26 pièces, 54 maladies (dont 14 urgences), 24 recherches, 9 ailes, 6 certifications, plans blancs, saisons et événements à choix. Trois niveaux de difficulté.
-Cinq options d’équipement (rapide, robuste, précise, confortable, économe) : autant par pièce que son niveau, visibles sur la porte.
+Équipements propres à chaque type de pièce (95 lignes, 213 modèles, tableau `EQUIP` de `donnees.js`) : un modèle au choix par ligne, uniquement des effets favorables, les plus avancés demandant une pièce de niveau 2 ou 3. Ils sont visibles sur les murs. On peut copier une pièce entière, ou ses équipements vers les autres pièces du même type.
 Service d’ambulances : appels sur la carte de la ville, régulation à la main ou automatique, 4 places de garage, 2 pistes, 8 modèles d’ambulance, 6 hélicoptères (3 légers, 3 lourds), 12 équipements, échange et revente. Urgences à domicile et accidents, transferts depuis les établissements voisins ou vers eux pour un patient couché que l’on ne peut pas soigner, et de temps en temps une grande intervention qui mobilise la flotte.
 Cas critiques : de temps en temps, un patient grave ne se stabilise pas. On choisit les services qui se relaient (ou on laisse l’équipe décider), on cherche la cause, on transfère s’il le faut.
 Carrière : huit établissements à diriger, du cabinet de village au CHU, avec des objectifs et jusqu’à trois étoiles. La partie continue ensuite aussi longtemps qu’on le souhaite.
@@ -27,7 +27,8 @@ Les soins sont simplifiés pour le jeu : ce n'est pas une source médicale.
 ## Essais
 - `node essais/plans.js` : chaque poste de chaque pièce est accessible.
 - `sh essais/lot.sh 24 "calme normal dur"` : un robot joue plusieurs parties pour vérifier l'équilibre.
-- `node essais/options.js partie.json` : mesure l’effet de chaque option sur un même hôpital.
+- `node essais/options.js partie.json` : mesure l’effet des équipements sur un même hôpital.
+- `node essais/equipement.js` : choisir, changer, retirer un équipement, copier une pièce ou ses équipements, reprise des anciennes parties.
 - `node essais/smur.js partie.json 4 6 0,secours,secours+transport,secours+hirondelle` : ce que rapporte une flotte à un même hôpital (`GROS=0` sans les grandes interventions). `SMUR=0` fait jouer le robot sans ambulances.
 - `SCEN=perdition node essais/robot.js normal 20` : le robot joue un poste de la carrière (`cabinet`, `tilleuls`, `col`, `maternite`, `port`, `institut`, `perdition`, `chu`).
 - `node essais/critique.js partie.json 20 equipe` (ou `joueur`) : fréquence et issue des cas critiques.
