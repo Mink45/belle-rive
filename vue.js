@@ -90,7 +90,7 @@ class Vue {
     };
     const C = (x, z) => x >= 0 && z >= 0 && x < W && z < H ? id(x, z) : -1, O = c => c >= 0 && own[c], R2 = c => c >= 0 && piece[c] && !PIECES[G.id.get(piece[c]).t].ouvert;
     for (let z = 0; z <= H; z++) for (let x = 0; x <= W; x++) for (const axe of ['x', 'z']) {
-      const b = C(x, z), a = axe === 'x' ? C(x - 1, z) : C(x, z - 1); if (!O(a) && !O(b)) continue; if (a >= 0 && b >= 0 && G.passe(a, b)) { if (G.porteDe.get(a) === b || G.porteDe.get(b) === a) { const r = G.id.get(G.porteDe.get(a) === b ? piece[a] : piece[b]); porte(axe, x, z, PIECES[r.t].coul); portes.set(r.id, [axe, x, z]); } continue; }
+      const b = C(x, z), a = axe === 'x' ? C(x - 1, z) : C(x, z - 1); if (!O(a) && !O(b)) continue; if (a >= 0 && b >= 0 && G.passe(a, b)) { if (G.porteDe.get(a) === b || G.porteDe.get(b) === a) { const r = G.id.get(G.porteDe.get(a) === b ? piece[a] : piece[b]); if (r.id !== this.sansP) porte(axe, x, z, PIECES[r.t].coul); portes.set(r.id, [axe, x, z]); } continue; }
       const pos = (axe === 'x' ? ox : oz) > 0, loin = pos ? a : b, pres = pos ? b : a; liste.set(axe + x + ',' + z, !!(O(loin) && (R2(loin) || !O(pres)))); aFaire.push([axe, x, z, a, b]);
     }
     for (const m of aFaire) mur(...m, liste.get(m[0] + m[1] + ',' + m[2]));
@@ -199,6 +199,7 @@ class Vue {
     const f = new Forme(), e = .09, k = 0xff6b4a; f.b(x + w / 2, .01, z, w + e, .08, e, k); f.b(x + w / 2, .01, z + d, w + e, .08, e, k); f.b(x, .01, z + d / 2, e, .08, d + e, k); f.b(x + w, .01, z + d / 2, e, .08, d + e, k); this.cadre.geometry.dispose(); this.cadre.geometry = f.fin();
   }
   cacher(i) { if ((this.cacheObj || 0) !== i) { this.cacheObj = i; this.meubles(); } } // meuble en cours de déplacement
+  cacherPorte(i) { if ((this.sansP || 0) !== i) { this.sansP = i; this.quad = ''; } } // pièce en cours de modification : seule la porte de l'aperçu se voit
   aller(x, z, d) { this.suivi = 0; this.but = { x, z, d }; }
   // Aperçu pendant la construction
   fantome(F) {
@@ -206,7 +207,7 @@ class Vue {
     f.quad([x, .03, z], [x, .03, z + d], [x + w, .03, z + d], [x + w, .03, z], lin(c)); const m = new T.Mesh(f.fin(), this.matV); m.userData.prop = 1; m.renderOrder = 2; g.add(m);
     const b = new Forme(), e = .1; b.b(x + w / 2, 0, z, w + e, .22, e, c); b.b(x + w / 2, 0, z + d, w + e, .22, e, c); b.b(x, 0, z + d / 2, e, .22, d + e, c); b.b(x + w, 0, z + d / 2, e, .22, d + e, c); const mk = (k, X, Z, a) => { const q = new T.Mesh(this.modele(k), this.mat); q.position.set(X, .02, Z); q.rotation.y = a; q.castShadow = true; g.add(q); };
     if (F.obj) { mk(F.t, x + w / 2, z + d / 2, F.r * Math.PI / 2); const s = Math.sin(F.r * Math.PI / 2), k = Math.cos(F.r * Math.PI / 2); b.b(x + w / 2 + s * (w / 2 + .3), 0, z + d / 2 + k * (d / 2 + .3), .22, .05, .22, c, Math.PI / 4); }
-    else { const L = PLANS.poser(F.t, x, z, w, d, F.r); for (const i of L.items) mk(i.k, i.x, i.z, i.a); if (!PIECES[F.t].ouvert) { const p = L.dehors, q = L.dedans, mx = (p[0] + q[0] + 1) / 2, mz = (p[1] + q[1] + 1) / 2, col = PIECES[F.t].coul, lx = p[0] === q[0]; for (const i of [-.45, .45]) b.b(mx + (lx ? i : 0), 0, mz + (lx ? 0 : i), .14, 1.12, .14, col); b.b(mx, 1.1, mz, lx ? 1.04 : .16, .1, lx ? .16 : 1.04, col); b.b(p[0] + .5, .02, p[1] + .5, .5, .05, .5, c, Math.PI / 4); } else for (const p of L.postes) b.b(p.c[0] + .5, .02, p.c[1] + .5, .5, .05, .5, c, Math.PI / 4); }
+    else { const L = PLANS.poser(F.t, x, z, w, d, F.r, F.pe); for (const i of L.items) mk(i.k, i.x, i.z, i.a); if (!PIECES[F.t].ouvert) { const p = L.dehors, q = L.dedans, mx = (p[0] + q[0] + 1) / 2, mz = (p[1] + q[1] + 1) / 2, col = PIECES[F.t].coul, lx = p[0] === q[0]; for (const i of [-.45, .45]) b.b(mx + (lx ? i : 0), 0, mz + (lx ? 0 : i), .14, 1.12, .14, col); b.b(mx, 1.1, mz, lx ? 1.04 : .16, .1, lx ? .16 : 1.04, col); b.b(p[0] + .5, .02, p[1] + .5, .5, .05, .5, c, Math.PI / 4); for (const o of F.libres || []) if (o.pt !== L.pt) { const u = o.dehors[0] === o.dedans[0]; b.b(o.x, 0, o.z, u ? .5 : .16, .3, u ? .16 : .5, 0xffffff); } } else for (const p of L.postes) b.b(p.c[0] + .5, .02, p.c[1] + .5, .5, .05, .5, c, Math.PI / 4); }
     const n = new T.Mesh(b.fin(), this.mat); n.userData.prop = 1; g.add(n);
   }
 }

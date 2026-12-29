@@ -38,7 +38,7 @@ class Jeu {
     const S = this.S, { piece, own, plein } = this; piece.fill(0); own.fill(0); plein.fill(0); this.porteDe.clear(); this.conf.fill(0); this.prop.fill(0); this.version++;
     for (const n of S.ailes) { const a = AILES[n - 1]; for (let z = a.z; z < a.z + a.d; z++) for (let x = a.x; x < a.x + a.w; x++) own[id(x, z)] = n; }
     for (const p of S.pieces) {
-      const L = R.PLANS.poser(p.t, p.x, p.z, p.w, p.d, p.r); this.lay.set(p.id, L);
+      const L = R.PLANS.poser(p.t, p.x, p.z, p.w, p.d, p.r, p.pt); this.lay.set(p.id, L);
       for (let z = p.z; z < p.z + p.d; z++) for (let x = p.x; x < p.x + p.w; x++) piece[id(x, z)] = p.id;
       for (const c of L.plein) plein[id(c[0], c[1])] = 1;
       if (!PIECES[p.t].ouvert) this.porteDe.set(id(...L.dedans), id(...L.dehors));
@@ -114,7 +114,7 @@ class Jeu {
     for (const p of G2.S.pieces) { const L = G2.lay.get(p.id); for (const s of [...L.postes, ...L.staff.flat()]) if (!vu[id(...s.c)]) return false; if (!PIECES[p.t].ouvert && !vu[id(...L.dehors)]) return false; }
     return true;
   }
-  testPiece(t, x, z, w, d, r, sauf) {
+  testPiece(t, x, z, w, d, r, sauf, pt = this.id.get(sauf)?.pt) {
     if (!this.taille(t, w, d, r)) return { err: 'Taille impossible' };
     const acc = new Set(this.acces(sauf).map(c => id(...c)));
     for (let b = z; b < z + d; b++) for (let a = x; a < x + w; a++) {
@@ -124,20 +124,36 @@ class Jeu {
       if (this.S.objets.some(o => { const [ow, od] = this.tailleObj(o.t, o.r); return a >= o.x && b >= o.z && a < o.x + ow && b < o.z + od; })) return { err: 'Du mobilier gêne' };
       if (acc.has(c)) return { err: 'Bloque une porte ou l’entrée' };
     }
-    const L = R.PLANS.poser(t, x, z, w, d, r);
-    for (const s of PIECES[t].ouvert ? L.postes.map(p => p.c) : [L.dehors]) { const c = s[0] >= 0 && s[1] >= 0 && s[0] < W && s[1] < H ? id(...s) : -1; if (c < 0 || !this.own[c]) return { err: PIECES[t].ouvert ? 'Un guichet donne dehors' : 'La porte donne dehors' }; if ((this.piece[c] && this.piece[c] !== sauf) || (this.plein[c] && this.piece[c] !== sauf)) return { err: PIECES[t].ouvert ? 'Il faut une case libre devant chaque guichet' : 'La porte est bouchée' }; }
-    if (!this.verifier({ p: { id: sauf || 65000, t, x, z, w, d, r, po: [], q: [] } }, sauf)) return { err: 'Couperait un passage' };
-    return { ok: 1 };
+    const L = R.PLANS.poser(t, x, z, w, d, r, pt);
+    for (const s of PIECES[t].ouvert ? L.postes.map(p => p.c) : [L.dehors]) { const c = s[0] >= 0 && s[1] >= 0 && s[0] < W && s[1] < H ? id(...s) : -1; if (c < 0 || !this.own[c]) return { err: PIECES[t].ouvert ? 'Un guichet donne dehors' : 'La porte donne dehors', porte: 1 }; if ((this.piece[c] && this.piece[c] !== sauf) || (this.plein[c] && this.piece[c] !== sauf)) return { err: PIECES[t].ouvert ? 'Il faut une case libre devant chaque guichet' : 'La porte est bouchée', porte: 1 }; }
+    if (!this.verifier({ p: { id: sauf || 65000, t, x, z, w, d, r, pt, po: [], q: [] } }, sauf)) return { err: 'Couperait un passage', porte: 1 };
+    return { ok: 1, pt: L.pt };
   }
-  construire(t, x, z, w, d, r) {
-    const cout = this.cout(t, w, d); if (!this.testPiece(t, x, z, w, d, r).ok || this.S.cash < cout) return null;
-    const p = { id: this.nid(), t, x, z, w, d, r, niv: 1, us: 100, q: [], po: [], n: 0, gain: 0, ne: this.S.t }; this.S.pieces.push(p); this.id.set(p.id, p);
+  // Portes qui donnent sur un endroit libre du bâtiment (sans vérifier encore que tout reste accessible).
+  portesLibres(t, x, z, w, d, r, sauf) {
+    return R.PLANS.portes(t, x, z, w, d, r).filter(p => { const [a, b] = p.dehors, c = a >= 0 && b >= 0 && a < W && b < H ? id(a, b) : -1; return c >= 0 && this.own[c] && (!this.piece[c] || this.piece[c] === sauf) && (!this.plein[c] || this.piece[c] === sauf); });
+  }
+  // La porte voulue si elle convient, sinon la plus proche qui convient.
+  testPorte(t, x, z, w, d, r, sauf, pt) {
+    const q = this.testPiece(t, x, z, w, d, r, sauf, pt); if (q.ok || !q.porte || PIECES[t].ouvert) return q;
+    const L = R.PLANS.poser(t, x, z, w, d, r, pt), vx = (L.dedans[0] + L.dehors[0] + 1) / 2, vz = (L.dedans[1] + L.dehors[1] + 1) / 2, l = this.portesLibres(t, x, z, w, d, r, sauf).filter(p => p.pt !== L.pt).sort((a, b) => Math.hypot(a.x - vx, a.z - vz) - Math.hypot(b.x - vx, b.z - vz));
+    if (!l.length) return { err: 'Aucun mur libre pour la porte' };
+    for (const p of l) { const e = this.testPiece(t, x, z, w, d, r, sauf, p.pt); if (e.ok) return e; if (!e.porte) return e; }
+    return q.err === 'Couperait un passage' ? q : { err: 'Aucun mur libre pour la porte' };
+  }
+  coutDeplacer(p, x, z, w, d, r) { // ne changer que la porte est gratuit
+    return p.x === x && p.z === z && p.w === w && p.d === d && p.r === r ? 0 : Math.max(0, this.cout(p.t, w, d) - this.coutPiece(p)) + Math.round(PIECES[p.t].prix * .1 / 50) * 50;
+  }
+  construire(t, x, z, w, d, r, pt) {
+    const cout = this.cout(t, w, d); if (!this.testPiece(t, x, z, w, d, r, undefined, pt).ok || this.S.cash < cout) return null;
+    const p = { id: this.nid(), t, x, z, w, d, r, niv: 1, us: 100, q: [], po: [], n: 0, gain: 0, ne: this.S.t }; if (pt >= 0) p.pt = pt; this.S.pieces.push(p); this.id.set(p.id, p);
     this.gain(-cout, 'travaux', p, 'neuf'); delete this.S.manque[t]; this.refaire(); this.degager(p); this.emet('bati', p); this.buts(); return p;
   }
-  deplacer(p, x, z, w, d, r) {
-    if (!this.testPiece(p.t, x, z, w, d, r, p.id).ok) return false;
-    const c = Math.max(0, this.cout(p.t, w, d) - this.coutPiece(p)) + Math.round(PIECES[p.t].prix * .1 / 50) * 50; if (this.S.cash < c) return false;
-    this.vider(p); Object.assign(p, { x, z, w, d, r, po: [] }); this.gain(-c, 'travaux', p, 'depl'); this.refaire(); this.degager(p); this.emet('bati', p); return true;
+  deplacer(p, x, z, w, d, r, pt = p.pt) {
+    if (!this.testPiece(p.t, x, z, w, d, r, p.id, pt).ok) return false;
+    const c = this.coutDeplacer(p, x, z, w, d, r); if (this.S.cash < c) return false;
+    if (p.x === x && p.z === z && p.w === w && p.d === d && p.r === r) { if (pt >= 0 && pt !== this.lay.get(p.id).pt) { p.pt = pt; this.refaire(); this.emet('bati', p); } return true; }
+    this.vider(p); Object.assign(p, { x, z, w, d, r, po: [] }); if (pt >= 0) p.pt = pt; this.gain(-c, 'travaux', p, 'depl'); this.refaire(); this.degager(p); this.emet('bati', p); return true;
   }
   vider(p) { // renvoie tout le monde dans la file
     for (const i of p.po) if (i) { const a = this.id.get(i); if (!a) continue; if (a.role) { this.liberer(a); continue; } if (a.e === 'part') { a.pp = null; a.pose = null; continue; } const b = a.e === 'besoin'; a.e = 'file'; a.pp = null; a.pose = null; a.av = 0; if (!b && !p.q.includes(a.id)) p.q.unshift(a.id); }
@@ -191,7 +207,7 @@ class Jeu {
   copierEquip(de, ps) { const o = ps.map(p => [p, this.copieEquip(de, p)]), c = o.reduce((t, [, q]) => t + q.c, 0); if (!o.some(([, q]) => q.l.length) || this.S.cash < c) return false; for (const [p, q] of o) if (q.l.length) { this.payer_(q.c, p); p.equ = { ...p.equ, ...Object.fromEntries(q.l) }; p.pay = { ...p.pay, ...Object.fromEntries(q.l.map(([k, i]) => [k, this.prixEquip(p.t, k, i)])) }; } this.emet('plan'); this.emet('bati', o[0][0]); return true; }
   // Copier une pièce entière : mêmes dimensions, même niveau, mêmes équipements.
   coutCopie(p) { let c = 0; for (let n = 1; n < p.niv; n++) c += this.prixNiveau({ t: p.t, niv: n }); for (const k in p.equ || {}) c += this.prixEquip(p.t, k, p.equ[k]); return c; }
-  copierPiece(p, x, z, w, d, r) { const sup = this.coutCopie(p); if (this.S.cash < this.cout(p.t, w, d) + sup) return null; const q = this.construire(p.t, x, z, w, d, r); if (!q) return null; if (sup) this.gain(-sup, 'travaux', q, 'copie'); q.niv = p.niv; if (p.equ) { q.equ = { ...p.equ }; q.pay = Object.fromEntries(Object.entries(p.equ).map(([k, i]) => [k, this.prixEquip(p.t, k, i)])); } this.emet('plan'); return q; }
+  copierPiece(p, x, z, w, d, r, pt) { const sup = this.coutCopie(p); if (this.S.cash < this.cout(p.t, w, d) + sup) return null; const q = this.construire(p.t, x, z, w, d, r, pt); if (!q) return null; if (sup) this.gain(-sup, 'travaux', q, 'copie'); q.niv = p.niv; if (p.equ) { q.equ = { ...p.equ }; q.pay = Object.fromEntries(Object.entries(p.equ).map(([k, i]) => [k, this.prixEquip(p.t, k, i)])); } this.emet('plan'); return q; }
   initEquip() { // parties d'avant le catalogue : chaque option devient un ou plusieurs équipements d'effet au moins comparable, sinon remboursée
     const X = { vite: ['v', .3, .19], robuste: ['us', .15, .5], precis: ['q', .3, .055], confort: ['cf', .3, 7], econome: ['eco', .3, .1] }; let n = 0;
     for (const p of this.S.pieces) { if (!p.opt) continue; for (const o of p.opt) { const [x, pr, but] = X[o] || []; if (!x) continue; let du = PIECES[p.t].prix * pr; n++;

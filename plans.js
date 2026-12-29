@@ -105,16 +105,34 @@ function plan(t, w, d) {
   if (!L.n) L.n = L.postes.length;
   return L;
 }
-// Passage en repère monde pour une pièce posée en (X, Z), taille monde w × d, rotation r.
-function poser(t, X, Z, w, d, r) {
+// Portes possibles, en repère local et en faisant le tour : côté × 100 + rang (0 sud, 1 est, 2 nord, 3 ouest).
+// On ne garde que les cases libres reliées au reste de la pièce, sans meuble juste derrière la porte.
+const cotes = { 0: (k, w, d) => [[k, d - 1], [k, d]], 1: (k, w) => [[w - 1, k], [w, k]], 2: k => [[k, 0], [k, -1]], 3: k => [[0, k], [-1, k]] };
+const seuil = (pt, w, d) => cotes[Math.floor(pt / 100)](pt % 100, w, d);
+function ouvertures(L, w, d) {
+  const n = (x, z) => z * w + x, mur = new Set(), gene = new Set(), l = [];
+  for (const i of L.items) if (i.s) { for (let x = 0; x < i.s[2]; x++) for (let z = 0; z < i.s[3]; z++) mur.add(n(i.s[0] + x, i.s[1] + z)); } else if (i.k !== 'vitre' && i.k !== 'cloison') gene.add(n(Math.floor(i.x), Math.floor(i.z)));
+  const vu = new Set([n(L.porte, d - 1)]), q = [[L.porte, d - 1]];
+  while (q.length) { const [x, z] = q.pop(); for (const [a, b] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) if (a >= 0 && b >= 0 && a < w && b < d && !mur.has(n(a, b)) && !vu.has(n(a, b))) { vu.add(n(a, b)); q.push([a, b]); } }
+  const aj = pt => { const [[x, z]] = seuil(pt, w, d); if (pt === L.porte || (vu.has(n(x, z)) && !gene.has(n(x, z)))) l.push(pt); };
+  for (let k = 0; k < w; k++) aj(k); for (let k = d - 1; k >= 0; k--) aj(100 + k); for (let k = w - 1; k >= 0; k--) aj(200 + k); for (let k = 0; k < d; k++) aj(300 + k);
+  return l;
+}
+// Passage en repère monde pour une pièce posée en (X, Z), taille monde w × d, rotation r. pt : porte choisie (sinon l'habituelle).
+const monde = (X, Z, r, lw, ld) => (x, z) => r === 0 ? [X + x, Z + z] : r === 1 ? [X + z, Z + lw - x] : r === 2 ? [X + lw - x, Z + ld - z] : [X + ld - z, Z + x];
+function portes(t, X, Z, w, d, r) { // toutes les portes possibles d'une pièce posée
+  const lw = r % 2 ? d : w, ld = r % 2 ? w : d, f = monde(X, Z, r, lw, ld), c = q => f(q[0] + .5, q[1] + .5).map(Math.floor);
+  return ouvertures(plan(t, lw, ld), lw, ld).map(pt => { const [a, b] = seuil(pt, lw, ld).map(c); return { pt, dedans: a, dehors: b, x: (a[0] + b[0] + 1) / 2, z: (a[1] + b[1] + 1) / 2 }; });
+}
+function poser(t, X, Z, w, d, r, pt) {
   const lw = r % 2 ? d : w, ld = r % 2 ? w : d, L = plan(t, lw, ld);
-  const f = (x, z) => r === 0 ? [X + x, Z + z] : r === 1 ? [X + z, Z + lw - x] : r === 2 ? [X + lw - x, Z + ld - z] : [X + ld - z, Z + x];
+  const f = monde(X, Z, r, lw, ld), po = pt >= 0 && pt !== L.porte && ouvertures(L, lw, ld).includes(pt) ? pt : L.porte, [de, ho] = seuil(po, lw, ld);
   const c = (x, z) => f(x + .5, z + .5).map(Math.floor);
   const a = q => (q + r) * Math.PI / 2;
   const items = L.items.map(i => { const p = f(i.x, i.z); return { k: i.k, x: p[0], z: p[1], a: a(i.r) }; });
   const plein = []; for (const i of L.items) if (i.s) for (let x = 0; x < i.s[2]; x++) for (let z = 0; z < i.s[3]; z++) plein.push(c(i.s[0] + x, i.s[1] + z));
   const conv = q => { const p = f(q.x, q.z); return { c: c(q.ax, q.az), x: p[0], z: p[1], y: q.y || 0, a: a(q.r), pose: q.pose }; };
-  return { items, plein, postes: L.postes.map(conv), staff: L.staff.map(s => s.map(conv)), n: L.n, dedans: c(L.porte, ld - 1), dehors: c(L.porte, ld), dirp: r };
+  return { items, plein, postes: L.postes.map(conv), staff: L.staff.map(s => s.map(conv)), n: L.n, dedans: c(...de), dehors: c(...ho), pt: po };
 }
-R.PLANS = { plan, poser };
+R.PLANS = { plan, poser, portes };
 })(typeof window !== 'undefined' ? window : globalThis);
