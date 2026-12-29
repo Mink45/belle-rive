@@ -1,5 +1,5 @@
 // Effet des équipements sur un même hôpital : node essais/options.js partie.json [mois] [répétitions] [1,2,3 : tout jusqu'à ce palier ; ou v,q,cf… : les modèles qui ont cet effet] ; TEC=1 : un seul agent technique
-require('../donnees.js'); require('../plans.js'); require('../moteur.js'); require('../smur.js');
+require('../donnees.js'); require('../plans.js'); require('../moteur.js'); require('../flux.js'); require('../smur.js');
 const t = require('fs').readFileSync(process.argv[2], 'utf8'), mois = +process.argv[3] || 4, rep = +process.argv[4] || 3, seules = process.argv[5]?.split(',');
 const joue = k => {
   const G = new MOTEUR.Jeu(JSON.parse(t)), S = G.S; S.att = null; S.plan = null; S.proch.ev = S.proch.plan = 1e12; S.st.sat = []; S.cash = 1e7; let prix = 0; if (process.env.TEC) { const l = S.staff.filter(s => s.role === 'tec').slice(+process.env.TEC); for (const s of l) G.licencier(s); }

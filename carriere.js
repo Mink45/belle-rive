@@ -82,7 +82,7 @@ function ouvrirScenario(k, mode = 'normal') { // fabrique l'hôpital tel qu'on l
   if (E.sat) S.st.sat = Array.from({ length: 40 }, () => Math.round(borne(E.sat + alea(-15, 15), 0, 100))); if (E.sat && E.sat < 45) S.st.attente = 78;
   if (C.flotte) { G.acheterBase(); const q = S.smur; q.places = C.flotte.places; q.heli = C.flotte.heli; for (const [t, m] of C.flotte.veh) if (!G.acheterVehicule(t, m)) rate.push(m); q.trans = S.t + 30; q.rep = 0; }
   Object.assign(S, { cash: C.cash, pret: C.pret || 0 }); S.rep = C.rep; S.manque = {}; S.fin = { cours: { r: {}, d: {} }, hist: [] }; G.candidats(); S.proch.cand = S.t + MOIS;
-  S.scen = { id: k, t0: S.t, fait: C.but.map(() => 0), fini: 0, vu: 0, base: { gueris: S.st.gueris, urgOk: S.st.urgOk, nes: 0, plansOk: 0, rech: S.rech.faits.length, crit: 0, smur: S.smur ? { ...S.smur.st } : null } }; G.manque_ = rate; return G;
+  S.scen = { id: k, t0: S.t, fait: C.but.map(() => 0), fini: 0, vu: 0, base: { gueris: S.st.gueris, urgOk: S.st.urgOk, nes: 0, plansOk: 0, rech: S.rech.faits.length, crit: 0, smur: S.smur ? { ...S.smur.st } : null } }; G.manque_ = rate; G.svSemer(C.niv); return G;
 }
 
 Object.assign(Jeu.prototype, {

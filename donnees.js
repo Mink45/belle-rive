@@ -11,10 +11,10 @@ const AILES = [
   { id: 3, nom: 'Aile ouest', x: 6, z: 21, w: 14, d: 14, prix: 32000, niv: 2 },
   { id: 4, nom: 'Pavillon nord', x: 20, z: 9, w: 20, d: 12, prix: 58000, niv: 3 },
   { id: 5, nom: 'Pavillon nord-est', x: 40, z: 9, w: 14, d: 12, prix: 75000, niv: 3 },
-  { id: 6, nom: 'Pavillon nord-ouest', x: 6, z: 9, w: 14, d: 12, prix: 75000, niv: 4 },
-  { id: 7, nom: 'Institut central', x: 20, z: 0, w: 20, d: 9, prix: 110000, niv: 4 },
-  { id: 8, nom: 'Institut est', x: 40, z: 0, w: 14, d: 9, prix: 120000, niv: 5 },
-  { id: 9, nom: 'Institut ouest', x: 6, z: 0, w: 14, d: 9, prix: 120000, niv: 5 },
+  { id: 6, nom: 'Pavillon nord-ouest', x: 6, z: 9, w: 14, d: 12, prix: 110000, niv: 4 },
+  { id: 7, nom: 'Institut central', x: 20, z: 0, w: 20, d: 9, prix: 220000, niv: 4 },
+  { id: 8, nom: 'Institut est', x: 40, z: 0, w: 14, d: 9, prix: 300000, niv: 5 },
+  { id: 9, nom: 'Institut ouest', x: 6, z: 0, w: 14, d: 9, prix: 300000, niv: 5 },
 ];
 const ENTREE = [29, 30], ZE = 34; // colonnes de l'entrée principale, dernière ligne du bâtiment
 
@@ -61,16 +61,16 @@ const PIECES = {
   cafe: { nom: 'Cafétéria', cat: 'serv', prix: 7500, min: [4, 4], max: [8, 6], t: 7, tarif: 22, staff: [], niv: 3, coul: 0xb5694a, repas: 9, d: 'Les patients y passent quand l’attente est longue ou avant de rentrer, le personnel y reprend des forces. Plus elle est grande, plus elle a de places.' },
   cardio: { nom: 'Cardiologie', cat: 'diag', prix: 11000, min: [3, 3], max: [5, 5], t: 6.5, tarif: 320, staff: [{ r: 'med', aide: 'car', par: 1 }], rech: 'cardio', mach: 1, coul: 0xc95f7b, d: 'Électrocardiogramme et exploration du cœur.' },
   echo: { nom: 'Échographie', cat: 'diag', prix: 11500, min: [3, 3], max: [5, 5], t: 6.5, tarif: 340, staff: [{ r: 'med', aide: 'img', par: 1 }], rech: 'echographie', mach: 1, coul: 0x4f86b0, d: 'Examine les organes et suit les grossesses.' },
-  scan: { nom: 'Scanner', cat: 'diag', prix: 32000, min: [5, 4], max: [6, 5], t: 7, tarif: 620, staff: [{ r: 'med', spec: 'img', par: 1 }], rech: 'scanner', mach: 1, coul: 0x4a64a8, d: 'Diagnostic rapide des urgences et des lésions internes.' },
-  irm: { nom: 'IRM', cat: 'diag', prix: 52000, min: [5, 4], max: [6, 5], t: 9, tarif: 900, staff: [{ r: 'med', spec: 'img', par: 1 }], rech: 'irm', mach: 1, coul: 0x3d4f94, d: 'L’imagerie la plus fine : cerveau, articulations, tumeurs.' },
+  scan: { nom: 'Scanner', cat: 'diag', prix: 42000, p0: 32000, min: [5, 4], max: [6, 5], t: 7, tarif: 620, staff: [{ r: 'med', spec: 'img', par: 1 }], rech: 'scanner', mach: 1, coul: 0x4a64a8, d: 'Diagnostic rapide des urgences et des lésions internes.' },
+  irm: { nom: 'IRM', cat: 'diag', prix: 85000, p0: 52000, min: [5, 4], max: [6, 5], t: 9, tarif: 900, staff: [{ r: 'med', spec: 'img', par: 1 }], rech: 'irm', mach: 1, coul: 0x3d4f94, d: 'L’imagerie la plus fine : cerveau, articulations, tumeurs.' },
   bloc: { nom: 'Bloc opératoire', cat: 'soin', prix: 38000, min: [5, 5], max: [7, 6], t: 16, tarif: 3300, staff: [{ r: 'med', spec: 'chi', par: 1 }, { r: 'inf', par: 1 }], rech: 'chirurgie', mach: 1, coul: 0x2f9e8f, d: 'Interventions chirurgicales. Réclame un chirurgien et un infirmier.' },
   kine: { nom: 'Rééducation', cat: 'soin', prix: 9500, min: [4, 4], max: [8, 5], t: 13, tarif: 480, staff: [{ r: 'inf', par: 3 }], rech: 'reeducation', coul: 0x7fa650, d: 'Kinésithérapie après une opération, un AVC ou un traumatisme.' },
   psy: { nom: 'Psychiatrie', cat: 'soin', prix: 6500, min: [3, 3], max: [5, 5], t: 12, tarif: 420, staff: [{ r: 'med', spec: 'psy', par: 1 }], rech: 'psychiatrie', coul: 0xa77bb0, d: 'Consultations et suivi psychologique.' },
-  cathe: { nom: 'Coronarographie', cat: 'soin', prix: 46000, min: [5, 5], max: [6, 6], t: 13, tarif: 3000, staff: [{ r: 'med', spec: 'car', par: 1 }, { r: 'inf', par: 1 }], rech: 'angioplastie', mach: 1, coul: 0xb8405f, d: 'Débouche les artères du cœur en urgence.' },
-  dialyse: { nom: 'Dialyse', cat: 'soin', prix: 24000, min: [4, 3], max: [10, 5], t: 20, tarif: 1150, staff: [{ r: 'inf', par: 4 }], rech: 'nephrologie', mach: 1, coul: 0x5b84a0, d: 'Épure le sang des insuffisants rénaux.' },
-  rea: { nom: 'Réanimation', cat: 'soin', prix: 42000, min: [4, 4], max: [10, 5], t: 24, tarif: 2700, staff: [{ r: 'med', aide: 'urg', par: 5 }, { r: 'inf', par: 2 }], rech: 'reanimation', coul: 0xa83f3f, d: 'Soins intensifs : maintient en vie les patients les plus graves.' },
-  mater: { nom: 'Maternité', cat: 'soin', prix: 26000, min: [4, 4], max: [10, 5], t: 20, tarif: 1900, staff: [{ r: 'med', par: 4 }, { r: 'inf', par: 2 }], rech: 'maternite', coul: 0xd98aa5, d: 'Accouchements et suites de naissance.' },
-  onco: { nom: 'Oncologie', cat: 'soin', prix: 40000, min: [4, 4], max: [10, 5], t: 22, tarif: 1750, staff: [{ r: 'med', spec: 'onc', par: 5 }, { r: 'inf', par: 3 }], rech: 'oncologie', coul: 0x8a5a9a, d: 'Chimiothérapie, immunothérapie et thérapies ciblées.' },
+  cathe: { nom: 'Coronarographie', cat: 'soin', prix: 76000, p0: 46000, min: [5, 5], max: [6, 6], t: 13, tarif: 3000, staff: [{ r: 'med', spec: 'car', par: 1 }, { r: 'inf', par: 1 }], rech: 'angioplastie', mach: 1, coul: 0xb8405f, d: 'Débouche les artères du cœur en urgence.' },
+  dialyse: { nom: 'Dialyse', cat: 'soin', prix: 30000, p0: 24000, min: [4, 3], max: [10, 5], t: 20, tarif: 1150, staff: [{ r: 'inf', par: 4 }], rech: 'nephrologie', mach: 1, coul: 0x5b84a0, d: 'Épure le sang des insuffisants rénaux.' },
+  rea: { nom: 'Réanimation', cat: 'soin', prix: 62000, p0: 42000, min: [4, 4], max: [10, 5], t: 24, tarif: 2700, staff: [{ r: 'med', aide: 'urg', par: 5 }, { r: 'inf', par: 2 }], rech: 'reanimation', coul: 0xa83f3f, d: 'Soins intensifs : maintient en vie les patients les plus graves.' },
+  mater: { nom: 'Maternité', cat: 'soin', prix: 34000, p0: 26000, min: [4, 4], max: [10, 5], t: 20, tarif: 1900, staff: [{ r: 'med', par: 4 }, { r: 'inf', par: 2 }], rech: 'maternite', coul: 0xd98aa5, d: 'Accouchements et suites de naissance.' },
+  onco: { nom: 'Oncologie', cat: 'soin', prix: 68000, p0: 40000, min: [4, 4], max: [10, 5], t: 22, tarif: 1750, staff: [{ r: 'med', spec: 'onc', par: 5 }, { r: 'inf', par: 3 }], rech: 'oncologie', coul: 0x8a5a9a, d: 'Chimiothérapie, immunothérapie et thérapies ciblées.' },
 };
 const CATS = { base: 'Parcours', diag: 'Examens', soin: 'Soins', serv: 'Services', objet: 'Mobilier' };
 
