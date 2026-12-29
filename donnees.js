@@ -173,7 +173,7 @@ const RECHERCHES = {
   heliporte: { nom: 'Secours héliporté', br: 'Organisation', cout: 560, niv: 4, pre: ['samu'], d: 'Permet d’acheter votre propre hélicoptère, une fois l’hélistation construite.' },
   predictif: { nom: 'Maintenance prédictive', br: 'Organisation', cout: 480, niv: 4, pre: ['equip2'], d: 'Les machines s’usent deux fois moins vite.' },
   ambulatoire: { nom: 'Chirurgie ambulatoire', br: 'Organisation', cout: 700, niv: 4, pre: ['chirurgie', 'equip2'], d: 'Hospitalisations 35 % plus courtes.' },
-  equip3: { nom: 'Équipement niveau 3', br: 'Organisation', cout: 1000, niv: 5, pre: ['equip2', 'predictif'], d: 'Le meilleur niveau de pièce, et les équipements de pointe.' },
+  equip3: { nom: 'Équipement niveau 3', br: 'Organisation', cout: 1000, niv: 5, pre: ['equip2', 'predictif'], d: 'Ouvre le niveau 3 : pièces 40 % plus rapides qu’au départ, soins plus sûrs, tarifs relevés de 8 %, et un nouvel équipement pour chacune.' },
 };
 
 // Certifications. f(G) renvoie [fait, total].
@@ -281,77 +281,80 @@ const MODES = {
 };
 // --- Équipements : chaque type de pièce a ses lignes, et chaque ligne plusieurs modèles, un seul installé à la fois.
 // ligne : [nom, icône, forme au mur, modèles] ; modèle : [nom, prix (part du prix de la pièce), palier, effets]
+// Un cinquième élément remplace le nombre d'étoiles demandé d'ordinaire : à 3, l'équipement s'ouvre dès que la pièce passe au niveau 3.
 // palier 1, 2, 3 : niveau de la pièce, ou certification pour les pièces sans niveau. Effets, tous favorables :
 // v vitesse, q qualité du soin ou du diagnostic, us usure évitée, tf recettes, cf satisfaction, eco consommables, cr cas critiques, sa santé rendue,
 // pat impatience, fat fatigue de l'équipe, hy hygiène, rec récupération, mo moral
+// Ce qu'apporte le niveau d'une pièce, équipements à part. v vitesse, q réussite des soins, d précision des consultations et des urgences, tf recettes, cf satisfaction
+const PNIV = [{}, { v: 0 }, { v: .15, q: .03, d: .01 }, { v: .4, q: .07, d: .04, tf: .08, cf: 4 }];
 const MACH = (a, b) => ['Maintenance', 'outil', 'boite', [[a, .1, 1, { us: .5 }], [b, .2, 2, { us: .7 }]]];
 const EQUIP = {
   accueil: {
     borne: ['Enregistrement', 'ecran', 'ecran', [['Lecteur de cartes de santé', .24, 1, { v: .11 }], ['Borne d’enregistrement', .56, 2, { v: .22 }], ['Préadmission en ligne', .88, 3, { v: .35 }]]],
     appel: ['Appel des patients', 'sablier', 'ecran', [['Écran d’appel', .24, 1, { pat: .12 }], ['Tickets et attente estimée', .48, 2, { pat: .22, cf: 2 }], ['Appel sur téléphone', .72, 3, { pat: .35, cf: 4 }]]],
     poste: ['Poste de travail', 'repos', 'boite', [['Siège ergonomique', .16, 1, { fat: .25 }], ['Casque et double écran', .32, 1, { v: .08, fat: .2 }]]],
-    comptoir: ['Comptoir', 'coeur', 'boite', [['Comptoir abaissé, accessible à tous', .16, 1, { cf: 2 }], ['Boucle magnétique et vitrage discret', .32, 1, { cf: 4 }]]],
+    comptoir: ['Comptoir', 'coeur', 'boite', [['Comptoir abaissé, accessible à tous', .16, 1, { cf: 2 }], ['Boucle magnétique et vitrage discret', .32, 1, { cf: 4 }], ['Traduction instantanée et téléassistance', .4, 3, { cf: 6, v: .13 }, 3]]],
   },
   consult: {
-    exam: ['Matériel d’examen', 'consult', 'boite', [['Tensiomètre et otoscope', .12, 1, { q: .02 }], ['Dermatoscope numérique', .24, 1, { q: .035 }], ['Échographe de poche', .48, 2, { q: .06 }]]],
+    exam: ['Matériel d’examen', 'consult', 'boite', [['Tensiomètre et otoscope', .12, 1, { q: .02 }], ['Dermatoscope numérique', .24, 1, { q: .035 }], ['Échographe de poche', .48, 2, { q: .06 }], ['Plateau d’examens du cabinet', .5, 3, { q: .09, tf: .08 }, 3]]],
     info: ['Informatique', 'ecran', 'ecran', [['Double écran', .14, 1, { v: .07 }], ['Dictée vocale', .32, 1, { v: .14 }], ['Aide au diagnostic', .64, 3, { v: .17, q: .03 }]]],
-    table: ['Table d’examen', 'hospi', 'boite', [['Table réglable', .12, 1, { cf: 3 }], ['Table électrique', .28, 2, { cf: 5, v: .06 }]]],
+    table: ['Table d’examen', 'hospi', 'boite', [['Table réglable', .12, 1, { cf: 3 }], ['Table électrique', .28, 2, { cf: 5, v: .06 }], ['Fauteuil d’examen connecté', .42, 3, { cf: 7, v: .14 }]]],
     cadre: ['Cabinet', 'coeur', 'rail', [['Isolation phonique', .16, 1, { cf: 4 }], ['Cabinet de téléconsultation', .4, 2, { cf: 3, tf: .07 }]]],
   },
   pharma: {
     rang: ['Préparation', 'pharma', 'rail', [['Armoire sécurisée', .12, 1, { q: .02 }], ['Automate de distribution', .36, 2, { v: .21 }], ['Robot de préparation', .64, 3, { v: .28, q: .04 }]]],
-    stock: ['Stock', 'euro', 'boite', [['Réfrigérateur médical', .11, 1, { eco: .08 }], ['Stock informatisé', .26, 1, { eco: .18 }]]],
-    conseil: ['Comptoir', 'coeur', 'boite', [['Espace de confidentialité', .12, 1, { cf: 4 }], ['Piluliers personnalisés', .24, 1, { cf: 3, tf: .06 }]]],
+    stock: ['Stock', 'euro', 'boite', [['Réfrigérateur médical', .11, 1, { eco: .08 }], ['Stock informatisé', .26, 1, { eco: .18 }], ['Stock prédictif', .4, 3, { eco: .3, v: .08 }]]],
+    conseil: ['Comptoir', 'coeur', 'boite', [['Espace de confidentialité', .12, 1, { cf: 4 }], ['Piluliers personnalisés', .24, 1, { cf: 3, tf: .06 }], ['Livraison à domicile', .4, 3, { cf: 5, tf: .12, v: .1 }, 3]]],
   },
   soins: {
-    chariot: ['Chariot', 'soins', 'boite', [['Chariot de soins complet', .12, 1, { v: .1 }], ['Chariot informatisé', .28, 2, { v: .17, q: .02 }]]],
-    plaies: ['Pansements et sutures', 'platre', 'rail', [['Pansements hydrocolloïdes', .12, 1, { q: .025 }], ['Colle cutanée', .18, 1, { v: .1, cf: 3 }], ['Traitement par pression négative', .36, 2, { q: .05, tf: .05 }]]],
+    chariot: ['Chariot', 'soins', 'boite', [['Chariot de soins complet', .12, 1, { v: .1 }], ['Chariot informatisé', .28, 2, { v: .17, q: .02 }], ['Dossier de soins vocal', .42, 3, { v: .29, q: .03 }, 3]]],
+    plaies: ['Pansements et sutures', 'platre', 'rail', [['Pansements hydrocolloïdes', .12, 1, { q: .025 }], ['Colle cutanée', .18, 1, { v: .1, cf: 3 }], ['Traitement par pression négative', .36, 2, { q: .05, tf: .05 }], ['Substitut de peau', .52, 3, { q: .075, tf: .12 }]]],
     douleur: ['Douleur', 'coeur', 'boite', [['Gaz antalgique (MEOPA)', .16, 1, { cf: 5 }], ['Casque de réalité virtuelle', .3, 2, { cf: 8, v: .06 }]]],
     hyg: ['Hygiène', 'gel', 'rail', [['Lave-mains sans contact', .12, 1, { hy: 1 }], ['Désinfection par ultraviolets', .28, 2, { hy: 1, q: .02 }]]],
   },
   platre: {
-    immo: ['Immobilisation', 'platre', 'rail', [['Attelles préformées', .13, 1, { v: .11 }], ['Résine légère', .21, 1, { cf: 5, v: .06 }], ['Orthèses imprimées en 3D', .48, 2, { cf: 6, tf: .08 }]]],
-    reduc: ['Réduction des fractures', 'outil', 'bras', [['Table de traction', .22, 1, { q: .035 }], ['Amplificateur de brillance', .48, 2, { q: .06, v: .07 }]]],
+    immo: ['Immobilisation', 'platre', 'rail', [['Attelles préformées', .13, 1, { v: .11 }], ['Résine légère', .21, 1, { cf: 5, v: .06 }], ['Orthèses imprimées en 3D', .48, 2, { cf: 6, tf: .08 }], ['Orthèses sur mesure en une heure', .56, 3, { cf: 7, tf: .13, v: .13 }, 3]]],
+    reduc: ['Réduction des fractures', 'outil', 'bras', [['Table de traction', .22, 1, { q: .035 }], ['Amplificateur de brillance', .48, 2, { q: .06, v: .07 }], ['Imagerie 3D en salle', .6, 3, { q: .085, v: .14 }]]],
     retrait: ['Retrait du plâtre', 'coeur', 'boite', [['Scie oscillante silencieuse', .11, 1, { cf: 4, v: .06 }]]],
   },
   sau: {
     defib: ['Défibrillateur', 'eclair', 'boite', [['Semi-automatique', .06, 1, { cr: .06, sa: 3 }], ['Multiparamétrique', .14, 1, { cr: .1, sa: 6 }], ['Avec massage cardiaque automatisé', .3, 3, { cr: .16, sa: 11 }]]],
-    diag: ['Diagnostic au lit', 'echo', 'ecran', [['Échographe portable', .16, 1, { q: .04 }], ['Analyse de sang en 5 minutes', .29, 2, { q: .05, v: .1 }]]],
+    diag: ['Diagnostic au lit', 'echo', 'ecran', [['Échographe portable', .16, 1, { q: .04 }], ['Analyse de sang en 5 minutes', .29, 2, { q: .05, v: .1 }], ['Scanner mobile', .42, 3, { q: .08, v: .16 }]]],
     brancard: ['Brancards', 'hospi', 'rail', [['Brancards électriques', .11, 1, { v: .07, fat: .25 }], ['Brancards radiotransparents', .24, 2, { v: .17, fat: .25 }]]],
-    tri: ['Tri et suivi', 'patients', 'ecran', [['Tableau de tri', .06, 1, { v: .06 }], ['Écrans de suivi des urgences', .19, 2, { v: .11, cf: 4 }]]],
+    tri: ['Tri et suivi', 'patients', 'ecran', [['Tableau de tri', .06, 1, { v: .06 }], ['Écrans de suivi des urgences', .19, 2, { v: .11, cf: 4 }], ['Circuit court et tri assisté', .3, 3, { v: .24, cf: 6 }, 3]]],
   },
   medint: {
     lits: ['Lits', 'hospi', 'boite', [['Lits électriques', .1, 1, { cf: 3, fat: .2 }], ['Lits connectés', .24, 2, { v: .08, cf: 4, fat: .25 }]]],
     dossier: ['Dossier partagé', 'patients', 'ecran', [['Réunion de service sur écran', .09, 1, { q: .03 }], ['Avis de spécialistes à distance', .24, 2, { q: .04, v: .08 }], ['Aide au diagnostic', .4, 3, { q: .05, v: .15 }]]],
-    chevet: ['Examens au lit', 'echo', 'bras', [['Analyses au lit du patient', .13, 1, { v: .08 }], ['Échographe de poche', .22, 2, { v: .13, tf: .06 }]]],
+    chevet: ['Examens au lit', 'echo', 'bras', [['Analyses au lit du patient', .13, 1, { v: .08 }], ['Échographe de poche', .22, 2, { v: .13, tf: .06 }], ['Plateau d’examens mobile', .34, 3, { v: .24, tf: .1 }, 3]]],
     sejour: ['Séjour', 'coeur', 'rail', [['Télévision et wifi', .07, 1, { cf: 4 }], ['Coin des familles', .15, 2, { cf: 7, tf: .04 }]]],
   },
   hospi: {
     lits: ['Lits', 'hospi', 'boite', [['Lits électriques', .12, 1, { cf: 3, fat: .2 }], ['Matelas anti-escarres', .21, 1, { q: .035, cf: 3 }], ['Lits connectés', .44, 3, { q: .04, v: .11, fat: .3 }]]],
-    moni: ['Surveillance', 'cardio', 'ecran', [['Moniteurs de chevet', .13, 1, { q: .03 }], ['Surveillance centralisée', .32, 2, { q: .04, v: .14 }]]],
+    moni: ['Surveillance', 'cardio', 'ecran', [['Moniteurs de chevet', .13, 1, { q: .03 }], ['Surveillance centralisée', .32, 2, { q: .04, v: .14 }], ['Surveillance continue sans fil', .42, 3, { q: .055, v: .24 }, 3]]],
     sejour: ['Séjour', 'coeur', 'ecran', [['Télévision et wifi', .08, 1, { cf: 4 }], ['Lit pour un proche', .22, 1, { cf: 6, tf: .05 }], ['Conciergerie', .4, 3, { cf: 8, tf: .09 }]]],
     perf: ['Perfusions', 'dialyse', 'bras', [['Pousse-seringues électriques', .1, 1, { v: .08 }], ['Pompes connectées', .24, 2, { v: .14, eco: .06 }]]],
   },
   labo: {
     auto: ['Automates', 'labo', 'boite', [['Centrifugeuse rapide', .11, 1, { v: .1 }], ['Automate d’hématologie', .26, 1, { v: .18 }], ['Chaîne d’analyses complète', .52, 3, { v: .31, eco: .08 }]]],
-    ana: ['Analyses', 'rech', 'ecran', [['Microscope numérique', .12, 1, { q: .025 }], ['Analyseur moléculaire (PCR)', .34, 2, { q: .055 }]]],
+    ana: ['Analyses', 'rech', 'ecran', [['Microscope numérique', .12, 1, { q: .025 }], ['Analyseur moléculaire (PCR)', .34, 2, { q: .055 }], ['Séquençage génétique', .5, 3, { q: .085, tf: .08 }, 3]]],
     prel: ['Prélèvement', 'coeur', 'bras', [['Fauteuil inclinable', .06, 1, { cf: 3 }], ['Repère-veines infrarouge', .14, 1, { cf: 5, v: .04 }]]],
     maint: MACH('Contrôles qualité quotidiens', 'Automates télésurveillés'),
   },
   radio: {
     capt: ['Capteur', 'radio', 'ecran', [['Capteur plan numérique', .18, 1, { v: .14 }], ['Capteur sans fil', .32, 2, { v: .21, q: .02 }], ['Lecture assistée par ordinateur', .48, 3, { v: .17, q: .055 }]]],
     dose: ['Protection', 'coeur', 'rail', [['Tabliers plombés', .06, 1, { cf: 3 }], ['Système basse dose', .22, 2, { cf: 6, q: .02 }]]],
-    table: ['Table', 'bouger', 'bras', [['Table élévatrice', .12, 1, { v: .07, cf: 2 }], ['Suspension plafonnière', .24, 2, { v: .13, q: .02 }]]],
+    table: ['Table', 'bouger', 'bras', [['Table élévatrice', .12, 1, { v: .07, cf: 2 }], ['Suspension plafonnière', .24, 2, { v: .13, q: .02 }], ['Salle télécommandée', .36, 3, { v: .24, q: .035 }, 3]]],
     maint: MACH('Tube longue durée', 'Tube refroidi en continu'),
   },
   cardio: {
-    ecg: ['Électrocardiogramme', 'rea', 'ecran', [['Tracé 12 dérivations', .12, 1, { q: .03 }], ['Interprétation automatique', .27, 2, { q: .04, v: .14 }]]],
+    ecg: ['Électrocardiogramme', 'rea', 'ecran', [['Tracé 12 dérivations', .12, 1, { q: .03 }], ['Interprétation automatique', .27, 2, { q: .04, v: .14 }], ['Lecture assistée en continu', .4, 3, { q: .06, v: .25 }, 3]]],
     explo: ['Exploration', 'cardio', 'ecran', [['Holter de 24 heures', .16, 1, { q: .03 }], ['Vélo d’effort', .26, 1, { tf: .08 }], ['Échographe cardiaque', .48, 3, { q: .06, tf: .06 }]]],
     conf: ['Installation', 'coeur', 'boite', [['Électrodes textiles', .06, 1, { cf: 3, v: .04 }], ['Fauteuil d’examen chauffant', .16, 1, { cf: 6 }]]],
     maint: MACH('Étalonnage régulier', 'Appareils télésurveillés'),
   },
   echo: {
-    sonde: ['Sonde', 'echo', 'bras', [['Sonde haute fréquence', .13, 1, { q: .03 }], ['Sonde matricielle 3D', .34, 2, { q: .05, tf: .06 }]]],
+    sonde: ['Sonde', 'echo', 'bras', [['Sonde haute fréquence', .13, 1, { q: .03 }], ['Sonde matricielle 3D', .34, 2, { q: .05, tf: .06 }], ['Sonde volumique en temps réel', .46, 3, { q: .075, tf: .1 }, 3]]],
     image: ['Image', 'ecran', 'ecran', [['Doppler couleur', .13, 1, { q: .02, tf: .03 }], ['Mesures automatiques', .26, 1, { v: .18 }], ['Analyse d’image assistée', .44, 3, { v: .17, q: .04 }]]],
     conf: ['Accueil du patient', 'coeur', 'ecran', [['Gel chauffé', .04, 1, { cf: 3 }], ['Écran tourné vers le patient', .11, 1, { cf: 6 }]]],
     maint: MACH('Contrôle des sondes', 'Contrat avec sonde de secours'),
@@ -359,11 +362,11 @@ const EQUIP = {
   scan: {
     dete: ['Détecteur', 'scan', 'ecran', [['64 barrettes', .11, 1, { v: .14 }], ['256 barrettes', .24, 2, { v: .25, q: .02 }], ['Double énergie', .38, 3, { v: .14, q: .06 }]]],
     inj: ['Injection et dose', 'dialyse', 'bras', [['Injecteur automatique', .06, 1, { v: .08 }], ['Réduction de dose', .14, 1, { cf: 6 }]]],
-    recon: ['Traitement des images', 'rech', 'ecran', [['Reconstruction 3D', .1, 1, { q: .03 }], ['Station de diagnostic à distance', .21, 2, { q: .03, tf: .06 }]]],
+    recon: ['Traitement des images', 'rech', 'ecran', [['Reconstruction 3D', .1, 1, { q: .03 }], ['Station de diagnostic à distance', .21, 2, { q: .03, tf: .06 }], ['Reconstruction par apprentissage', .32, 3, { q: .05, tf: .1, v: .1 }, 3]]],
     maint: MACH('Contrat de maintenance', 'Tube refroidi et télésurveillé'),
   },
   irm: {
-    ant: ['Antennes', 'irm', 'bras', [['Antennes dédiées', .1, 1, { q: .035 }], ['Antennes souples', .21, 2, { q: .04, cf: 4 }]]],
+    ant: ['Antennes', 'irm', 'bras', [['Antennes dédiées', .1, 1, { q: .035 }], ['Antennes souples', .21, 2, { q: .04, cf: 4 }], ['Antenne corps entier', .3, 3, { q: .06, v: .14, cf: 5 }, 3]]],
     seq: ['Séquences', 'eclair', 'ecran', [['Séquences rapides', .14, 1, { v: .17 }], ['Reconstruction intelligente', .34, 3, { v: .31, q: .02 }]]],
     conf: ['Confort dans le tunnel', 'coeur', 'ecran', [['Casque musical', .04, 1, { cf: 4 }], ['Lumière d’ambiance et film', .1, 1, { cf: 8 }]]],
     maint: ['Refroidissement', 'outil', 'boite', [['Circuit d’hélium fermé', .1, 1, { us: .5 }], ['Aimant sans perte d’hélium', .21, 2, { us: .65, eco: .1 }]]],
@@ -371,42 +374,42 @@ const EQUIP = {
   bloc: {
     instr: ['Instruments', 'bloc', 'bras', [['Bistouri électrique', .08, 1, { v: .1 }], ['Colonne de cœlioscopie', .22, 2, { q: .04, tf: .05 }], ['Robot chirurgical', .56, 3, { q: .06, tf: .1, v: .07 }]]],
     table: ['Table et lumière', 'ampoule', 'bras', [['Scialytique à LED', .06, 1, { q: .02 }], ['Table motorisée', .14, 1, { v: .14 }], ['Salle hybride avec imagerie', .36, 3, { v: .17, q: .04 }]]],
-    anes: ['Anesthésie', 'sommeil', 'ecran', [['Respirateur d’anesthésie', .1, 1, { q: .02, cr: .06 }], ['Suivi de la profondeur du sommeil', .21, 2, { q: .03, cr: .1 }]]],
+    anes: ['Anesthésie', 'sommeil', 'ecran', [['Respirateur d’anesthésie', .1, 1, { q: .02, cr: .06 }], ['Suivi de la profondeur du sommeil', .21, 2, { q: .03, cr: .1 }], ['Anesthésie guidée par ordinateur', .32, 3, { q: .045, cr: .15, v: .08 }, 3]]],
     air: ['Air et stérilité', 'gel', 'rail', [['Flux d’air laminaire', .11, 1, { hy: 1, q: .02 }], ['Stérilisation sur place', .22, 2, { hy: 1, q: .02, eco: .1 }]]],
     maint: MACH('Vérification avant chaque intervention', 'Contrat avec matériel de secours'),
   },
   kine: {
     app: ['Appareils', 'kine', 'rail', [['Barres et plans inclinés', .08, 1, { v: .08 }], ['Tapis de marche allégé', .26, 1, { v: .17 }], ['Exosquelette', .6, 3, { v: .17, q: .05, tf: .08 }]]],
-    phys: ['Physiothérapie', 'eclair', 'boite', [['Électrostimulation', .12, 1, { q: .03 }], ['Ondes de choc', .24, 2, { q: .045, v: .07 }]]],
+    phys: ['Physiothérapie', 'eclair', 'boite', [['Électrostimulation', .12, 1, { q: .03 }], ['Ondes de choc', .24, 2, { q: .045, v: .07 }], ['Analyse de la marche', .42, 3, { q: .07, v: .15 }, 3]]],
     conf: ['Détente', 'aqua', 'boite', [['Table de massage', .08, 1, { cf: 4 }], ['Balnéothérapie', .4, 2, { cf: 8, tf: .08 }]]],
   },
   psy: {
     cadre: ['Cadre', 'coeur', 'rail', [['Fauteuils confortables', .08, 1, { cf: 4 }], ['Isolation phonique', .19, 1, { cf: 7 }]]],
     ther: ['Thérapies', 'psy', 'ecran', [['Luminothérapie', .13, 1, { q: .03 }], ['Exposition en réalité virtuelle', .3, 2, { q: .05, v: .08 }], ['Stimulation magnétique', .6, 3, { q: .06, tf: .1 }]]],
-    suivi: ['Suivi', 'patients', 'ecran', [['Tests numériques', .13, 1, { v: .13 }], ['Suivi à distance entre les séances', .29, 2, { v: .17, cf: 3 }]]],
+    suivi: ['Suivi', 'patients', 'ecran', [['Tests numériques', .13, 1, { v: .13 }], ['Suivi à distance entre les séances', .29, 2, { v: .17, cf: 3 }], ['Programme de soins personnalisé', .42, 3, { v: .26, cf: 5, q: .02 }, 3]]],
   },
   cathe: {
-    imag: ['Imagerie', 'cathe', 'bras', [['Arceau numérique', .11, 1, { v: .11 }], ['Arceau biplan', .29, 2, { v: .2, q: .03 }]]],
+    imag: ['Imagerie', 'cathe', 'bras', [['Arceau numérique', .11, 1, { v: .11 }], ['Arceau biplan', .29, 2, { v: .2, q: .03 }], ['Guidage par fusion d’images', .4, 3, { v: .29, q: .05 }, 3]]],
     stent: ['Ballons et stents', 'coeur', 'boite', [['Stents actifs', .08, 1, { q: .03 }], ['Échographie intracoronaire', .22, 2, { q: .055 }]]],
     assist: ['Assistance cardiaque', 'eclair', 'boite', [['Défibrillateur externe', .05, 1, { cr: .07 }], ['Ballon de contre-pulsion', .13, 2, { cr: .12 }], ['Pompe d’assistance', .27, 3, { cr: .18, q: .02 }]]],
     maint: MACH('Contrat de maintenance', 'Tube refroidi et télésurveillé'),
   },
   dialyse: {
-    gene: ['Générateurs', 'dialyse', 'ecran', [['Hémodiafiltration', .19, 1, { q: .045 }], ['Générateurs à haut débit', .32, 2, { v: .21, q: .02 }]]],
+    gene: ['Générateurs', 'dialyse', 'ecran', [['Hémodiafiltration', .19, 1, { q: .045 }], ['Générateurs à haut débit', .32, 2, { v: .21, q: .02 }], ['Dialyse ajustée en continu', .46, 3, { v: .3, q: .05 }]]],
     eau: ['Traitement de l’eau', 'aqua', 'boite', [['Eau ultrapure', .1, 1, { us: .4, hy: 1 }], ['Osmose avec recyclage', .22, 2, { us: .6, hy: 1, eco: .12 }]]],
     conf: ['Confort des séances', 'coeur', 'ecran', [['Fauteuils inclinables', .08, 1, { cf: 5 }], ['Écrans individuels', .16, 1, { cf: 8 }]]],
-    suivi: ['Suivi', 'patients', 'ecran', [['Pesée intégrée au fauteuil', .08, 1, { v: .07 }], ['Séances suivies à distance', .22, 2, { v: .11, tf: .05 }]]],
+    suivi: ['Suivi', 'patients', 'ecran', [['Pesée intégrée au fauteuil', .08, 1, { v: .07 }], ['Séances suivies à distance', .22, 2, { v: .11, tf: .05 }], ['Dialyse à domicile', .34, 3, { v: .2, tf: .12 }, 3]]],
   },
   rea: {
     defib: ['Défibrillateur', 'eclair', 'boite', [['Semi-automatique', .04, 1, { cr: .06 }], ['Manuel biphasique', .09, 1, { cr: .1, q: .01 }], ['Avec stimulateur cardiaque externe', .18, 2, { cr: .16, q: .02 }]]],
     respi: ['Ventilation', 'rea', 'ecran', [['Ventilation non invasive', .1, 1, { q: .02, cf: 4 }], ['Respirateur de réanimation', .21, 1, { q: .035, cr: .05 }], ['Oxygénation extracorporelle (ECMO)', .48, 3, { q: .06, cr: .14 }]]],
-    moni: ['Surveillance', 'cardio', 'ecran', [['Moniteur multiparamétrique', .08, 1, { q: .02 }], ['Centrale de surveillance', .24, 2, { q: .03, v: .1, fat: .2 }]]],
+    moni: ['Surveillance', 'cardio', 'ecran', [['Moniteur multiparamétrique', .08, 1, { q: .02 }], ['Centrale de surveillance', .24, 2, { q: .03, v: .1, fat: .2 }], ['Alerte précoce', .34, 3, { q: .05, v: .18, fat: .3 }, 3]]],
     perf: ['Perfusions', 'dialyse', 'bras', [['Pousse-seringues électriques', .08, 1, { v: .08 }], ['Pompes connectées', .19, 2, { v: .17 }]]],
     lits: ['Lits', 'hospi', 'boite', [['Matelas à air', .08, 1, { cf: 4, fat: .15 }], ['Lits de réanimation à rotation', .22, 2, { v: .08, q: .02, fat: .3 }]]],
   },
   mater: {
     naiss: ['Naissance', 'mater', 'rail', [['Lit d’accouchement modulable', .1, 1, { v: .1 }], ['Baignoire de naissance', .21, 1, { cf: 8 }], ['Salle nature', .36, 2, { cf: 10, tf: .06 }]]],
-    moni: ['Surveillance', 'cardio', 'ecran', [['Cardiotocographe', .1, 1, { q: .035 }], ['Monitoring sans fil', .21, 2, { q: .04, cf: 5 }]]],
+    moni: ['Surveillance', 'cardio', 'ecran', [['Cardiotocographe', .1, 1, { q: .035 }], ['Monitoring sans fil', .21, 2, { q: .04, cf: 5 }], ['Suivi de grossesse à distance', .34, 3, { q: .06, cf: 7, tf: .06 }, 3]]],
     bebe: ['Nouveau-né', 'coeur', 'boite', [['Table chauffante', .08, 1, { q: .02 }], ['Couveuse', .21, 1, { q: .035, cr: .06 }], ['Couveuse de transport et soins intensifs', .4, 3, { q: .05, cr: .1, tf: .05 }]]],
     douleur: ['Antidouleur', 'soins', 'bras', [['Pompe de péridurale', .11, 1, { cf: 5, v: .06 }]]],
   },
@@ -414,7 +417,7 @@ const EQUIP = {
     perf: ['Perfusions', 'dialyse', 'bras', [['Pompes programmables', .08, 1, { v: .1 }], ['Diffuseurs portables', .21, 2, { v: .2 }]]],
     trait: ['Traitements', 'onco', 'rail', [['Hotte de préparation', .1, 1, { q: .025 }], ['Dosage personnalisé', .26, 2, { q: .045, eco: .08 }], ['Thérapie cellulaire', .52, 3, { q: .06, tf: .1 }]]],
     conf: ['Bien-être', 'coeur', 'boite', [['Casque réfrigérant', .06, 1, { cf: 5 }], ['Fauteuils et lumière naturelle', .14, 1, { cf: 8 }]]],
-    moni: ['Suivi', 'patients', 'ecran', [['Suivi des effets secondaires', .08, 1, { q: .02 }], ['Hospitalisation à domicile', .24, 2, { v: .11, cf: 4 }]]],
+    moni: ['Suivi', 'patients', 'ecran', [['Suivi des effets secondaires', .08, 1, { q: .02 }], ['Hospitalisation à domicile', .24, 2, { v: .11, cf: 4 }], ['Réunion de spécialistes en ligne', .36, 3, { v: .2, cf: 6, q: .03 }, 3]]],
   },
   rech: {
     pail: ['Paillasse', 'rech', 'boite', [['Microscope confocal', .16, 1, { v: .1 }], ['Séquenceur', .4, 3, { v: .22 }]]],
@@ -450,5 +453,5 @@ const effets = (e, t) => { // ce que l'équipement apporte, en clair
   a('tf', x => `Recettes +${pct(x)}`); a('cf', x => `Satisfaction +${x}`); a('pat', x => `Impatience −${pct(x)}`); a('eco', x => `Consommables −${pct(x)}`); a('us', x => `Usure et pannes −${pct(x)}`);
   a('fat', x => `Fatigue de l’équipe −${pct(x)}`); a('rec', x => `Récupération +${pct(x)}`); a('mo', x => `Moral regagné +${pct(x)}`); a('hy', () => 'Protège des infections'); return l;
 };
-R.D = { EQUIP, COUL_EQ, effets, JOUR, MOIS, LARG, PROF, AILES, ENTREE, ZE, ROLES, SPECS, TRAITS, PIECES, CATS, OBJETS, MALADIES, RECHERCHES, NIVEAUX, PLANS, AMPLEURS, EVENEMENTS, PRENOMS, NOMS, SAISONS, MOISN, MODES };
+R.D = { PNIV, EQUIP, COUL_EQ, effets, JOUR, MOIS, LARG, PROF, AILES, ENTREE, ZE, ROLES, SPECS, TRAITS, PIECES, CATS, OBJETS, MALADIES, RECHERCHES, NIVEAUX, PLANS, AMPLEURS, EVENEMENTS, PRENOMS, NOMS, SAISONS, MOISN, MODES };
 })(typeof window !== 'undefined' ? window : globalThis);

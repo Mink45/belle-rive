@@ -23,6 +23,7 @@ Les soins sont simplifiés pour le jeu : ce n'est pas une source médicale.
 - `donnees.js` : tout le contenu et les réglages (prix, durées, maladies, recherches, objectifs, événements).
 - `plans.js` : aménagement automatique des pièces. `moteur.js` : règles, sans affichage.
 - `parcours.js` (règles), `parcours-jeu.js` (écrans) : examens et retours chez le médecin, état des patients, aggravations, priorité, médecine interne, voisinage des salles. `S.pc` garde la façon de diagnostiquer et les chiffres du mois.
+- `salles-jeu.js` : performances d’une pièce sur sa fiche, niveau suivant chiffré et nouveaux équipements. Les règles sont dans `moteur.js` (`perf`, `allure`, `pniv`) et les gains par niveau dans `PNIV` (`donnees.js`).
 - `labo.js` (règles), `labo-jeu.js` (écrans) : études cliniques, programmes d’excellence, virus et publications, dès le niveau 4. `S.lab` garde l’étude, les paliers et la renommée ; `S.rech.cours` vaut une recherche, `e`, `p:service` ou `v:épidémie`.
 - `flux.js` (règles), `flux-jeu.js` (écrans) : affluence, crises, salles, personnel libre, étoiles, projets, objectifs de l’année.
 - `smur.js` (règles), `smur-vue.js` (3D), `smur-jeu.js` (carte et panneau) : service d’ambulances.
@@ -34,6 +35,7 @@ Les soins sont simplifiés pour le jeu : ce n'est pas une source médicale.
 - `node essais/plans.js` : chaque poste de chaque pièce est accessible.
 - `sh essais/lot.sh 24 "calme normal dur"` : un robot joue plusieurs parties pour vérifier l'équilibre.
 - `node essais/parcours.js partie.json` : règles du parcours des patients et du voisinage. `node essais/parcours-ecran.js partie.json [largeur,hauteur] [dossier]` : leurs écrans.
+- `node essais/salles.js partie.json` : ce qu’apporte chaque niveau de pièce. `node essais/salles-ecran.js partie.json [largeur,hauteur] [dossier]` : la fiche.
 - `node essais/labo.js partie.json` : règles du laboratoire. `node essais/labo-ecran.js partie.json [largeur,hauteur] [dossier]` : ses écrans.
 - `node essais/ampleur.js partie.json [secondes]` : tailles des plans blancs et des grandes interventions, et part de blessés sauvés.
 - `node essais/flux.js [partie.json]` : règles des flux, des étoiles, des projets et de l’année. `node essais/flux-ecran.js partie.json [largeur,hauteur]` : leurs écrans. `FX=0` fait jouer le robot sans.

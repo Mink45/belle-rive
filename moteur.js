@@ -1,7 +1,7 @@
 // Règles du jeu, sans affichage. Tout l'état tient dans S (JSON) ; le reste est recalculé.
 (function (R) {
 'use strict';
-const { JOUR, MOIS, LARG: W, PROF: H, AILES, ENTREE, ZE, ROLES, SPECS, TRAITS, PIECES, EQUIP, OBJETS, MALADIES, RECHERCHES, NIVEAUX, PLANS: PB, AMPLEURS, EVENEMENTS, PRENOMS, NOMS, MODES } = D;
+const { JOUR, MOIS, LARG: W, PROF: H, AILES, ENTREE, ZE, ROLES, SPECS, TRAITS, PIECES, PNIV, EQUIP, OBJETS, MALADIES, RECHERCHES, NIVEAUX, PLANS: PB, AMPLEURS, EVENEMENTS, PRENOMS, NOMS, MODES } = D;
 const N = W * H, id = (x, z) => z * W + x, cx = c => c % W, cz = c => (c / W) | 0;
 const alea = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 const pris = a => a[Math.floor(Math.random() * a.length)];
@@ -184,7 +184,8 @@ class Jeu {
   acheterAile(n) { const a = AILES[n - 1]; if (!this.aileOk(a) || this.S.niv < a.niv || this.S.cash < a.prix) return false; this.S.ailes.push(n); this.gain(-a.prix, 'travaux', null, 'aile'); this.refaire(); this.log('bon', a.nom + ' : les travaux sont terminés', { x: a.x + a.w / 2, z: a.z + a.d / 2 }); this.emet('aile', a); this.buts(); return true; }
   prixNiveau(p) { return Math.round(PIECES[p.t].prix * (p.niv === 1 ? .7 : 1.8) / 100) * 100; }
   peutNiveau(p) { const P = PIECES[p.t]; return P.t > 0 && P.staff.length > 0 && p.niv < 3 && this.fait(p.niv === 1 ? 'equip2' : 'equip3') && (p.niv < 2 || this.svDe(p.t) >= FLUX.NIV3); }
-  moderniser(p) { const c = this.prixNiveau(p); if (!this.peutNiveau(p) || this.S.cash < c) return false; this.gain(-c, 'travaux', p, 'niv'); p.niv++; p.us = 100; this.emet('bati', p); return true; }
+  moderniser(p) { const c = this.prixNiveau(p); if (!this.peutNiveau(p) || this.S.cash < c) return false; this.gain(-c, 'travaux', p, 'niv'); p.niv++; p.us = 100; this.emet('plan'); this.emet('bati', p); return true; }
+  pniv(p, x) { return PNIV[p.niv][x] || 0; }
 
   // Équipements : p.equ = { ligne : n° du modèle }. Une seule machine par ligne ; changer de modèle reprend l'ancien à 60 %.
   bons(p) { // somme des effets de la pièce, gardée tant que ses équipements ne changent pas
@@ -198,7 +199,8 @@ class Jeu {
   repriseEquip(p, k) { const i = this.installe(p, k); return i < 0 ? 0 : Math.round((p.pay?.[k] ?? Math.max(150, (PIECES[p.t].p0 || PIECES[p.t].prix) * EQUIP[p.t][k][3][i][1])) * .6); } // 60 % du prix payé ; p.pay manque pour ce qui a été acheté avant la hausse
   coutEquip(p, k, i) { return this.prixEquip(p.t, k, i) - this.repriseEquip(p, k); } // négatif : on vous rend la différence
   aNiveaux(t) { return PIECES[t].t > 0 && PIECES[t].staff.length > 0; }
-  equipOuvert(p, k, i) { const n = EQUIP[p.t][k][3][i][2]; return this.S.niv >= 2 && (this.aNiveaux(p.t) ? p.niv >= n : this.S.niv >= n + 1) && this.svDe(p.t) >= FLUX.MODELE[n]; }
+  equipOuvert(p, k, i) { const n = EQUIP[p.t][k][3][i][2]; return this.S.niv >= 2 && (this.aNiveaux(p.t) ? p.niv >= n : this.S.niv >= n + 1) && this.svDe(p.t) >= this.etoilesEquip(p.t, k, i); }
+  etoilesEquip(t, k, i) { const m = EQUIP[t][k][3][i]; return m[4] || FLUX.MODELE[m[2]]; }
   equiper(p, k, i) { const c = this.coutEquip(p, k, i); if (this.installe(p, k) === i || !this.equipOuvert(p, k, i) || this.S.cash < c) return false; this.payer_(c, p); p.equ = { ...p.equ, [k]: i }; p.pay = { ...p.pay, [k]: this.prixEquip(p.t, k, i) }; this.emet('plan'); this.emet('bati', p); return true; }
   payer_(c, p) { if (c > 0) this.gain(-c, 'travaux', p, 'option'); else if (c < 0) this.gain(-c, 'primes', p, 'vente'); }
   desequiper(p, k) { if (this.installe(p, k) < 0) return false; this.gain(this.repriseEquip(p, k), 'primes', p, 'vente'); if (p.pay) delete p.pay[k]; const { [k]: _, ...e } = p.equ; p.equ = Object.keys(e).length ? e : null; this.emet('plan'); return true; }
@@ -251,6 +253,7 @@ class Jeu {
     const S = this.S, P = this.prevision(); for (const k in P) for (const q in P[k]) if (P[k][q]) this.gain(-P[k][q], k, null, q);
     const F = S.fin.cours, s = o => Math.round(Object.values(o).reduce((a, b) => a + b, 0)); S.fin.hist.push({ t: S.t, r: s(F.r), d: s(F.d), cash: Math.round(S.cash), det: F, rep: Math.round(S.rep) }); if (S.fin.hist.length > 24) S.fin.hist.shift(); S.fin.cours = neuf();
     for (const k in S.manque) if ((S.manque[k] *= .4) < 1) delete S.manque[k];
+    for (const p of S.pieces) if (this.aNiveaux(p.t)) { const a = p.bm || [0, 0]; p.hm = [...(p.hm || []), [p.n - a[0], p.gain - a[1], p.niv]].slice(p.bm ? -3 : 0, p.bm ? undefined : 0); p.bm = [p.n, p.gain]; } // activité des trois derniers mois ; le premier mois compté doit être entier
     for (const p of S.pieces) if (p.t === 'cafe') { p.prec = p.mois || { n: 0, pers: 0, v: 0 }; p.mois = { n: 0, pers: 0, v: 0 }; }
     if (S.st.w) S.st.w = { c: {}, p: S.st.w.c };
     this.moisFlux(); this.lbMois(); if (S.smur) this.bilanSmur();
@@ -416,7 +419,7 @@ class Jeu {
     p.x = urg ? ENTREE[1] + .5 + alea(-.6, .6) : Math.random() < .5 ? 3 : W - 3; p.z = urg ? ZE + 5.5 : ZE + (this.S.smur ? this.S.smur.heli && p.x < 9 ? alea(1.2, 1.8) : alea(1.3, 2.9) : alea(3, 6.5)); this.pcArrivee(p); if (o) Object.assign(p, o); else if (plan && this.S.smur) p.sante = Math.min(100, p.sante + 3 * this.S.smur.veh.length); this.S.pat.push(p); this.id.set(p.id, p); if (o && o.cert >= 100) this.suite(p); else this.orienter(p, urg ? 'sau' : 'accueil'); return p;
   }
   meilleure(t, p) {
-    let b = null, bs = 1e9; const l = this.S.pieces.filter(r => r.t === t), o = l.filter(r => !r.cl); for (const r of o.length ? o : l) { const n = this.lay.get(r.id).n, occ = r.po.reduce((a, c) => a + (c ? 1 : 0), 0), s = (r.q.length + occ) / n * PIECES[t].t / (1 + .15 * r.niv) / (1 + this.bon(r, 'v')) + Math.hypot(r.x - p.x, r.z - p.z) * (p.v ? .35 : .12) + this.pcEcart(r, p) + (r.us <= 0 && PIECES[t].mach ? 40 : 0); if (s < bs) { bs = s; b = r; } } return b;
+    let b = null, bs = 1e9; const l = this.S.pieces.filter(r => r.t === t), o = l.filter(r => !r.cl); for (const r of o.length ? o : l) { const n = this.lay.get(r.id).n, occ = r.po.reduce((a, c) => a + (c ? 1 : 0), 0), s = (r.q.length + occ) / n * PIECES[t].t / (1.15 + this.pniv(r, 'v')) / (1 + this.bon(r, 'v')) + Math.hypot(r.x - p.x, r.z - p.z) * (p.v ? .35 : .12) + this.pcEcart(r, p) + (r.us <= 0 && PIECES[t].mach ? 40 : 0); if (s < bs) { bs = s; b = r; } } return b;
   }
   orienter(p, t) {
     this.quitterFile(p); const r = this.meilleure(t, p);
@@ -474,11 +477,12 @@ class Jeu {
     this.orienter(p, M.soin[p.et]);
   }
   charge(t) { const r = this.S.pieces.filter(p => p.t === t && !(p.cl && this.S.pieces.some(q => q.t === t && !q.cl))); return Math.min(...r.map(p => (p.q.length + p.po.filter(a => a).length) / this.lay.get(p.id).n * PIECES[t].t + (p.us <= 0 ? 60 : 0))); }
+  netete(r) { return this.bon(r, 'q') + this.lbBonus(r.t, 'net') + (r.t === 'consult' || r.t === 'sau' || r.t === 'medint' ? this.pniv(r, 'd') : 0); }
   acte(p, r, eq) { // fin d'un acte dans une pièce
     const S = this.S, P = PIECES[r.t], M = MALADIES[p.m], c = eq.length ? eq.reduce((t, s) => t + s.comp, 0) / eq.length : 3;
-    S.st.actes[r.t] = (S.st.actes[r.t] || 0) + 1; r.n++; const v = Math.round(P.tarif * 1.68 * S.prix * MODES[S.mode].rev * (p.plan ? 1.1 : 1) * this.pcDuree(p, r) * (1 + this.bon(r, 'tf') + this.svBonus(r.t, 'tf'))); this.svActe(p, r); if (v) { if (this.bon(r, 'eco')) S.fin.cours.eco = (S.fin.cours.eco || 0) + v * this.bon(r, 'eco'); this.gain(v, P.cat === 'diag' ? 'examens' : r.t === 'consult' ? 'consultations' : r.t === 'sau' || p.urg ? 'urgences' : 'soins', r); r.gain += v; p.paye += v; }
+    S.st.actes[r.t] = (S.st.actes[r.t] || 0) + 1; r.n++; const v = Math.round(P.tarif * 1.68 * S.prix * MODES[S.mode].rev * (p.plan ? 1.1 : 1) * this.pcDuree(p, r) * (1 + this.bon(r, 'tf') + this.pniv(r, 'tf') + this.svBonus(r.t, 'tf'))); this.svActe(p, r); if (v) { if (this.bon(r, 'eco')) S.fin.cours.eco = (S.fin.cours.eco || 0) + v * this.bon(r, 'eco'); this.gain(v, P.cat === 'diag' ? 'examens' : r.t === 'consult' ? 'consultations' : r.t === 'sau' || p.urg ? 'urgences' : 'soins', r); r.gain += v; p.paye += v; }
     for (const s of eq) { this.xp(s, 1.6 + P.t * .12); if (s.tr.includes('humain')) p.bonus = 14; }
-    const net = this.bon(r, 'q') + this.lbBonus(r.t, 'net'), cf = this.bon(r, 'cf'); if (cf) p.conf = Math.min(14, (p.conf || 0) + cf);
+    const net = this.netete(r), cf = this.bon(r, 'cf') + this.pniv(r, 'cf'); if (cf) p.conf = Math.min(14, (p.conf || 0) + cf);
     if (net) p.net = Math.min(1, (p.net || 0) + net * 12); // soins d'excellence : la réputation en profite
     if (P.mach) { r.us = Math.max(0, r.us - 2.4 * this.usure(r) * (this.fait('predictif') ? .5 : 1) / (1 + .25 * (r.niv - 1))); if (this.S.niv > 1 && Math.random() < PANNE * (this.S.mode === 'calme' ? .6 : 1) * (1 - r.us / 100) * this.usure(r) * (this.fait('predictif') ? .5 : 1) / (1 + .25 * (r.niv - 1))) r.us = 0; if (r.us <= 0) this.log('mal', P.nom + ' en panne', { x: r.x + r.w / 2, z: r.z + r.d / 2, id: r.id }); }
     this.quitterPoste(p); p.pi = 0; p.da = 0; p.lr = r.t; if (p.v && r.t !== 'accueil') { (p.pa ||= []).push(r.t); if (p.pa.length > 14) p.pa.shift(); } p.pat = Math.min(100, p.pat + 14); if (p.crit && !p.crit.fin) return this.critActe(p, r, eq, c);
@@ -491,7 +495,7 @@ class Jeu {
     if (P.cat === 'diag' && p.v) { this.pcExamen(p, r.t, r, c, net); return this.suite(p); }
     if (P.cat === 'diag') { p.ex.push(r.t); p.cert = Math.min(100, p.cert + (M.ex.indexOf(r.t) === 0 ? 50 : 40) * (.82 + .05 * c) + r.niv * 3 + net * 200); return this.suite(p); }
     p.sante = Math.min(100, p.sante + 45); p.et++; if (p.et < M.soin.length) return this.suite(p);
-    const soigneux = eq.some(s => s.tr.includes('soigneux')) ? .05 : 0, ch = Math.min(.99, (.81 + .034 * c + .03 * (r.niv - 1) + net + this.svBonus(r.t, 'q') + soigneux + (r.t === 'pharma' ? .04 : 0) + (this.lbSoigne(p) ? .04 : 0)) * (.72 + .28 * p.cert / 100) - (this._hyg < 60 ? (60 - this._hyg) / 500 : 0) * (this.gelPres(r) ? .3 : 1));
+    const soigneux = eq.some(s => s.tr.includes('soigneux')) ? .05 : 0, ch = Math.min(.99, (.81 + .034 * c + this.pniv(r, 'q') + net + this.svBonus(r.t, 'q') + soigneux + (r.t === 'pharma' ? .04 : 0) + (this.lbSoigne(p) ? .04 : 0)) * (.72 + .28 * p.cert / 100) - (this._hyg < 60 ? (60 - this._hyg) / 500 : 0) * (this.gelPres(r) ? .3 : 1));
     if (p.critok || Math.random() < ch) return this.partir(p, 'gueri');
     if (!p.essai) { p.essai = 1; p.et--; p.pat *= .8; this.emet('rechute', p); return this.suite(p); }
     if (M.grav > .2 && this.declencher && this.declencher(p, true)) return;
@@ -563,11 +567,22 @@ class Jeu {
   }
   salir(p, c) { if (Math.random() < .0045 * (MALADIES[p.m].sale ? 6 : 1) * (this.fait('hygiene') ? .5 : 1) * (this.prop[c] ? .4 : 1)) { this.S.sale[c] = Math.min(3, (this.S.sale[c] || 0) + 1); this.emet('sale'); } }
 
+  allure(r, id = r) { return (1 + this.pniv(r, 'v')) * (1 + this.bon(r, 'v')) * ((r.t === 'accueil' || r.t === 'consult') && this.fait('dossier') ? 1.25 : 1) * (r.t === 'hospi' && this.fait('ambulatoire') ? 1.5 : 1) * (1 + this.pcBonus(id)) * (1 + this.lbBonus(r.t, 'v')); }
+  // Ce que vaut une pièce, équipe au complet : actes par jour, qualité (de 0 à 1), recette d'un acte, usure d'un acte. o : { niv, equ } pour essayer autre chose
+  perf(p, o) {
+    const S = this.S, r = { ...p, ...o, id: 'essai' }, P = PIECES[p.t], l = P.staff.map(q => { const a = S.staff.filter(s => s.role === q.r && (!q.spec || s.spec === q.spec)); return a.length ? a.reduce((t, s) => t + s.comp, 0) / a.length : 3; }), c = l.reduce((a, b) => a + b, 0) / l.length, net = this.netete(r); let q = null, k = null;
+    if (P.cat === 'diag') { k = 'exam'; q = .82 + (c - 3) * .035 + (r.niv - 1) * .035 + net * .9; }
+    else if (p.t === 'consult' || p.t === 'sau') { k = 'diag'; const m = Object.keys(MALADIES).filter(m => this.connue(m) && MALADIES[m].ex.length && !!MALADIES[m].urg === (p.t === 'sau')).map(m => borne((p.t === 'sau' ? .6 : 1) * (MALADIES[m].fac - 34) / 80, 0, .5)); if (m.length) q = m.reduce((a, b) => a + b, 0) / m.length + (c - 3) * .03 + net * .8 + (p.t === 'sau' ? .1 : 0); }
+    else if (P.cat === 'soin' && p.t !== 'medint') { k = 'soin'; q = .81 + .034 * c + this.pniv(r, 'q') + net + this.svBonus(p.t, 'q') + (p.t === 'pharma' ? .04 : 0); }
+    return { act: Math.min(1.9, ...l.map(c => .76 + .1 * c)) * this.allure(r, p) * this.lay.get(p.id).n * JOUR / P.t, k: q === null ? null : k, q: q === null ? 0 : borne(q, 0, .99), rec: P.tarif * 1.68 * S.prix * MODES[S.mode].rev * (1 + this.bon(r, 'tf') + this.pniv(r, 'tf') + this.svBonus(p.t, 'tf')), us: P.mach ? this.usure(r) / (1 + .25 * (r.niv - 1)) : 0, cf: this.bon(r, 'cf') + this.pniv(r, 'cf') };
+  }
+  equipMax(t) { return Object.fromEntries(Object.entries(EQUIP[t] || {}).map(([k, l]) => [k, l[3].length - 1])); } // la pièce la mieux équipée possible
   pasPiece(r, dt) {
     const P = PIECES[r.t]; if (!P.staff.length || r.t === 'rech') return; if (this.fxFermee(r)) { r.tx = 0; r.qm = (r.qm || 0) * (1 - Math.min(1, dt / 180)); return; } const L = this.lay.get(r.id), eq = r.eq_ = this.S.staff.filter(s => s.pi === r.id && s.la), bes = this.besoin(r); let tx = 9;
     P.staff.forEach((q, i) => { let v = 0, n = 0; for (const s of eq) if (s.ri === i) { n++; v += this.vit(s) * (q.aide && s.spec === q.aide ? 1.2 : 1); } tx = Math.min(tx, v / (r.t === 'accueil' ? Math.max(1, n) : bes[i])); });
-    tx = Math.min(tx, 1.9) * (1 + .15 * (r.niv - 1)) * (1 + this.bon(r, 'v')) * ((r.t === 'accueil' || r.t === 'consult') && this.fait('dossier') ? 1.25 : 1) * (r.t === 'hospi' && this.fait('ambulatoire') ? 1.5 : 1) * (this.fxAide() === 1 ? 1.2 : 1) * (1 + this.pcBonus(r)) * (1 + this.lbBonus(r.t, 'v'));
+    tx = Math.min(tx, 1.9) * this.allure(r) * (this.fxAide() === 1 ? 1.2 : 1);
     if (P.mach && r.us <= 0) tx = 0; if (r.rep_ && this.S.t - r.rep_ < 1) tx = 0; r.tx = tx;
+    r.oc = r.oc === undefined ? 0 : r.oc + (r.po.filter(a => a).length / L.n - r.oc) * Math.min(1, dt / 240);
     const deb = tx * (r.t === 'accueil' ? eq.length : L.n); r.deb = r.deb === undefined ? deb : r.deb + (deb - r.deb) * Math.min(1, dt / 25); const qp = this.presents(r); r.qm = r.qm === undefined ? qp : r.qm + (qp - r.qm) * Math.min(1, dt / 180); // cadence et file moyennes, pour l'écran Attente
     if (tx > 0) for (let i = 0; i < L.postes.length && r.q.length; i++) if (!r.po[i] && (r.t !== 'accueil' || eq.some(s => s.sp === i))) {
       const pt = L.postes[i]; let k = -1, ks = 1e9; for (let j = 0; j < r.q.length; j++) { const a = this.id.get(r.q[j]); if (!a) { r.q.splice(j--, 1); continue; } if (a.e !== 'file') continue; if (a.urg) { if (k < 0 || !this.id.get(r.q[k]).urg || a.sante - (a.vip ? 40 : 0) < this.id.get(r.q[k]).sante - (this.id.get(r.q[k]).vip ? 40 : 0)) k = j; } else if (k < 0 || !this.id.get(r.q[k]).urg) {
@@ -657,7 +672,7 @@ class Jeu {
     for (const t in S.manque) if (S.manque[t] >= 2 && PIECES[t] && this.debloque(t) && !this.nbPieces(t)) aj(55 + Math.min(20, S.manque[t]), PIECES[t].nom + ' : ' + Math.floor(S.manque[t]) + ' patients transférés faute de salle', { batir: t });
     for (const r of S.pieces) if (this.presents(r) > 5 + this.lay.get(r.id).n) aj(52 + this.presents(r), 'Longue file : ' + PIECES[r.t].nom.toLowerCase() + ', ' + this.presents(r) + ' en attente' + (S.pieces.some(q => q.t === r.t && q.cl) ? ', rouvrez une salle' : ''), S.pieces.some(q => q.t === r.t && q.cl) ? { flux: 1 } : { piece: r.id });
     const va = this.fxAnnoncee(); if (va) aj(51, `${FLUX.VAGUES[va.k].nom} dans ${Math.max(1, Math.ceil((va.deb - S.t) / JOUR))} j`, { flux: 1 }); if (S.pj.att) aj(66, 'Grand projet : lancez l’étape suivante', { buts: 'proj' }); else if (S.pj.k && !S.pj.ok) aj(64, 'Grand projet en pause : une condition n’est plus tenue', { buts: 'proj' }); else if (!S.pj.k && S.niv > 2) { const l = this.pjListe().find(p => p.ok && S.cash > p.P.prix[0] * 2); if (l) aj(44, 'Projet possible : ' + l.P.nom, { buts: 'proj' }); }
-    if (S.niv > 1 && !S.pc.lu && S.st.gueris > 120) aj(71, 'Nouveau : le parcours des patients', { flux: 'par' }); if (this.debloque('medint') && !this.nbPieces('medint') && this.pcStat().ret > 22) aj(47, 'Beaucoup de retours chez le médecin : pensez à la médecine interne', { batir: 'medint' });
+    if (S.niv > 1 && !S.pc.lu && S.st.gueris > 120) aj(71, 'Nouveau : le parcours des patients', { flux: 'par' }); if (!S.eq3) { const p = S.pieces.find(p => p.niv > 2 && this.aNiveaux(p.t) && Object.entries(EQUIP[p.t]).some(([k, l]) => l[3].some((m, i) => m[4] && this.installe(p, k) !== i && this.equipOuvert(p, k, i)))); if (p) aj(70, 'Niveau 3 : nouvel équipement disponible', { piece: p.id }); } if (this.debloque('medint') && !this.nbPieces('medint') && this.pcStat().ret > 22) aj(47, 'Beaucoup de retours chez le médecin : pensez à la médecine interne', { batir: 'medint' });
     const vi = this.lbTravail() && this.lbVirus(); if (vi && S.rech.cours !== 'v:' + vi.k) aj(83, `${FLUX.VAGUES[vi.k].nom} : étudiez le virus`, { rech: 1 }); if (this.nbPieces('rech') && !S.rech.cours && this.lbPossible()) aj(70, Object.keys(RECHERCHES).some(k => this.rechOk(k)) ? 'Aucune recherche en cours' : 'Laboratoire libre : lancez une étude', { rech: S.lab.et ? 'pro' : 1 });
     if (this.hygiene() < 55) aj(58, 'Hygiène insuffisante', { staff: 'tec' }); if (S.cash < 0) aj(88, 'Trésorerie négative', { fin: 1 }); if (this.moralMoyen() < 45) aj(57, 'Le moral du personnel est bas', { equipe: 1 });
     if (S.smur) { const na = S.smur.app.length; if (S.smur.gros && !S.smur.auto && !S.smur.gros.tout) aj(90, S.smur.gros.nom + ' : des victimes attendent', { smur: 1 }); else if (na && !S.smur.auto) aj(82, na > 1 ? na + ' missions en attente' : { prim: 'Un appel d’urgence en attente', sec: 'Une demande de transfert vers vous', sort: 'Un patient attend son transfert', spe: 'Une mission spéciale vous est proposée' }[S.smur.app[0].k], { smur: 1 }); } else if (!S.vuSmur && this.smurOuvrable && this.smurOuvrable() && S.cash > 60000) aj(72, 'Nouveau : créez votre service d’ambulances', { smur: 1 });

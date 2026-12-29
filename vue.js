@@ -96,6 +96,12 @@ class Vue {
     }
     for (const m of aFaire) mur(...m, liste.get(m[0] + m[1] + ',' + m[2]));
     for (const r of G.S.pieces) if (!PIECES[r.t].ouvert) accrocher(r); else { const l = lignes(r), c = l.length && G.lay.get(r.id).items.find(i => i.k === 'comptoir'); if (c) l.forEach(([, k], i) => boitier(c.x + Math.cos(c.a) * (i * .2 - .3), .69, c.z - Math.sin(c.a) * (i * .2 - .3), k)); }
+    // niveau de la pièce : un liseré au sol au niveau 2, un double liseré et un bandeau lumineux sur les murs au niveau 3 ; autant de repères clairs que de niveaux au-dessus de la porte
+    for (const r of G.S.pieces) if (r.niv > 1) {
+      const c = PIECES[r.t].coul, bord = (e, l, k) => { const w = r.w - 2 * e, d = r.d - 2 * e, X = r.x + r.w / 2, Z = r.z + r.d / 2; for (const s of [-1, 1]) { f.b(X, .004, Z + s * (d / 2), w + l, .012, l, k); f.b(X + s * (w / 2), .004, Z, l, .012, d - l, k); } }; if (r.niv > 2) { bord(.2, .1, mel(c, .85)); bord(.36, .04, mel(c, .85)); } else bord(.2, .06, mel(c, .65));
+      if (r.niv > 2 && !PIECES[r.t].ouvert) for (const axe of ['z', 'x']) { const s = (axe === 'x' ? ox : oz) > 0 ? 1 : -1, n = axe === 'x' ? r.d : r.w, m = axe === 'x' ? (s > 0 ? r.x : r.x + r.w) : s > 0 ? r.z : r.z + r.d; for (let i = 0; i < n; i++) { const [x, z] = axe === 'x' ? [m, r.z + i] : [r.x + i, m]; if (liste.get(axe + x + ',' + z) === false) axe === 'x' ? f.b(x + s * (EP + .03), HH - .16, z + .5, .05, .06, 1, 0xfff3c4) : f.b(x + .5, HH - .16, z + s * (EP + .03), 1, .06, .05, 0xfff3c4); } }
+      const q = portes.get(r.id); if (q) for (let i = 0; i < r.niv; i++) { const d = .5 + (i - (r.niv - 1) / 2) * .2; for (const s of [-1, 1]) q[0] === 'x' ? f.b(q[1] + s * .085, 1.135, q[2] + d, .02, .07, .11, 0xffffff) : f.b(q[1] + d, 1.135, q[2] + s * .085, .11, .07, .02, 0xffffff); }
+    }
     porte('z', ENTREE[0], ZE + 1, 0x0b6e69, 2, 1.45); f.b(ENTREE[0] + 1, 1.5, ZE + 1.5, 3.2, .1, 1.3, 0xf7faf9); f.b(ENTREE[0] + 1, 1.45, ZE + 2.13, 3.2, .2, .06, 0x0b6e69); for (const i of [-.5, 2.5]) f.b(ENTREE[0] + i, 0, ZE + 2.05, .08, 1.5, .08, 0xd5dcdd);
     const m = new T.Mesh(f.fin(), this.mat); m.userData.prop = 1; m.castShadow = m.receiveShadow = true; this.murs.add(m);
   }

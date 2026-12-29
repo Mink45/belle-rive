@@ -1,9 +1,9 @@
 // Écrans des flux et du mérite : tableau des flux, étoiles des services, grands projets, objectifs de l'année. Branché par jeu.js, qui lui prête ses outils.
 (function (R) {
 'use strict';
-const { CRISE, VAGUES, NIVA, LIBRE, BUDGETS, CADRE, SERVICES, PALIERS, SV, MODELE, NIV3, PROJETS, ETAPES } = FLUX, { PIECES, NIVEAUX, JOUR, MOIS } = D;
+const { CRISE, VAGUES, NIVA, LIBRE, BUDGETS, CADRE, SERVICES, PALIERS, SV, NIV3, PROJETS, ETAPES } = FLUX, { PIECES, NIVEAUX, JOUR, MOIS } = D;
 const JC = ['L', 'M', 'M', 'J', 'V', 'S', 'D'], MODES = [[0, 'Ouverte'], [2, 'Auto'], [1, 'Fermée']];
-const GAINS = { 2: 'les équipements de niveau 2', 3: 'les pièces de niveau 3', 4: 'les équipements de pointe', 5: 'des tarifs relevés de 6 %' };
+const GAINS = { 2: 'les équipements de niveau 2', 3: 'les pièces de niveau 3 et leur nouvel équipement', 4: 'les équipements de pointe', 5: 'des tarifs relevés de 6 %' };
 
 R.PANFLUX = o => {
   const PC = PANPARC(o), { ico, tuile, eu, court, nb, ech, alerte } = o, S = () => o.G.S, manque = p => S().cash < p, bas = t => PIECES[t].nom.toLowerCase(), pl = (n, a, b) => n + ' ' + (n > 1 ? b || a + 's' : a);
@@ -69,9 +69,8 @@ R.PANFLUX = o => {
       return `<div class="fx-carte"><div class="sm-l">${tuile(Q.ic, Q.coul)}<div><b>${Q.nom}</b>${etoiles(e)}</div></div>${b ? `<div class="sm-t"><i style="width:${Math.min(100, (v - a) / (b - a) * 100).toFixed(1)}%"></i></div><small>${GAINS[e + 1] ? `La ${e + 1}${e ? 'ᵉ' : 'ʳᵉ'} étoile ouvre ${GAINS[e + 1]}.` : 'La première étoile reconnaît le travail de l’équipe.'}</small>` : '<small>Service d’excellence : tarifs relevés de 6 %.</small>'}${proj.length ? `<small class="sm-ok">${proj.map(f => PROJETS[f].nom).join(', ')}</small>` : ''}${o.LB.note(k)}</div>`; };
     return `<div class="kpi"><div><b>${G.svTotal()}</b><span>étoiles sur ${G.svPossibles()}</span></div><div><b>${rapide()}</b><span>des patients vus en moins de 2 jours</span></div></div><p class="mot">Chaque patient soigné fait progresser le service. S’il est vu vite et repart guéri, le service progresse jusqu’à dix fois plus. Une étoile gagnée ne se perd jamais.</p>${[...act, ...Object.keys(SERVICES).filter(k => !act.includes(k))].map(carte).join('')}`;
   }
-  const verrou = (p, n) => { const G = o.G, k = SV[p.t]; return k && G.svEt(k) < MODELE[n] ? `${MODELE[n]} étoiles` : ''; };
-  const noteEquip = p => { const G = o.G, k = SV[p.t]; if (!k || S().niv < 2) return ''; const e = G.svEt(k), m = e < 2 ? 'Les équipements de niveau 2 demandent 2 étoiles, ceux de pointe 4 étoiles.' : e < 4 ? 'Les équipements de pointe demandent 4 étoiles.' : ''; return m ? `<button class="fx-note" data-a="serv">${etoiles(e)}<small>${SERVICES[k].nom}. ${m}</small></button>` : ''; };
-  const noteNiveau = p => p.niv === 2 && o.G.aNiveaux(p.t) && !o.G.peutNiveau(p) && o.G.fait('equip3') ? `<p style="margin-top:10px">Le niveau 3 s’ouvre à la ${NIV3}ᵉ étoile du service.</p>` : '';
+  const verrou = (p, k, i) => { const G = o.G, n = G.etoilesEquip(p.t, k, i); return G.svDe(p.t) < n ? `${n} étoiles` : ''; };
+  const noteEquip = p => { const G = o.G, k = SV[p.t]; if (!k || S().niv < 2) return ''; const e = G.svEt(k), m = e < 2 ? 'Les équipements de niveau 2 demandent 2 étoiles.' : e < 4 ? 'Au niveau 3, un nouvel équipement s’ouvre dès 3 étoiles, les autres à 4 étoiles.' : ''; return m ? `<button class="fx-note" data-a="serv">${etoiles(e)}<small>${SERVICES[k].nom}. ${m}</small></button>` : ''; };
 
   // --- Grands projets ----------------------------------------------------------------------------
   function projets() {
@@ -102,6 +101,6 @@ R.PANFLUX = o => {
     G.on('finannee', (a, n) => boite({ ic: 'cal', c: n ? 0x1f8f5f : 0x55727a, t: `Bilan de l’année ${a.n}`, d: `${n ? pl(n, 'objectif atteint', 'objectifs atteints') : 'Aucun objectif atteint'} sur ${a.o.length}.${n === a.o.length ? ` Année parfaite : ${eu(a.prime)} de plus.` : ''} Trois nouveaux objectifs vous attendent.`, o: [{ t: 'Voir les objectifs', p: 1, f: () => o.ouvrir('buts', 'an') }, { t: 'Continuer' }] }));
     G.on('annee', a => { if (a.n === 1) alerte({ type: 'bon', txt: 'Trois objectifs pour l’année, dans Objectifs' }); });
   }
-  return { PC, dialogue, crise, panneau, bandeau, fiche, onglets, buts, FB, mode, verrou, noteEquip, noteNiveau, brancher };
+  return { PC, dialogue, crise, panneau, bandeau, fiche, onglets, buts, FB, mode, verrou, noteEquip, brancher };
 };
 })(window);
