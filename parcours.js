@@ -37,7 +37,7 @@ Object.assign(Jeu.prototype, {
     else { p.ev = h < .55 ? 1 : h < .82 ? 2 : 3.4; p.sante = 100 - Math.random() * (6 + 95 * g); }
   },
   pcChute(p) { // santé perdue par seconde, avant le niveau de difficulté
-    const g = MALADIES[p.m].grav; if (!p.v) return g * (p.stab ? .3 : p.urg ? .85 * (1 - .45 * (p.stabq || 0)) : 1);
+    const g = MALADIES[p.m].grav * (this.lbSoigne(p) ? .5 : 1); if (!p.v) return g * (p.stab ? .3 : p.urg ? .85 * (1 - .45 * (p.stabq || 0)) : 1);
     return g * (p.stab ? (p.frag ? .85 : .3) : p.urg ? .85 * (p.ev || 1) * (1 - .45 * (p.stabq || 0)) : p.ev || 1);
   },
   pcSerieux(p) { return p.urg || MALADIES[p.m].grav >= .15; },

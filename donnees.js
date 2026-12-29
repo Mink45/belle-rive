@@ -215,13 +215,15 @@ const NIVEAUX = [
     { t: 'Atteindre 850 de réputation', f: G => [Math.floor(G.S.rep), 850] } ], prime: 300000, fin: 1 },
 ];
 
+// Ampleur d'un plan blanc ou d'une grande intervention : p, fréquence ; pl, par rapport à un plan blanc habituel ; gr, victimes par place dans la flotte
+const AMPLEURS = [{ nom: 'Ampleur limitée', p: 34, pl: [.5, .8], gr: [.45, .9] }, { nom: 'Ampleur importante', p: 36, pl: [.95, 1.25], gr: [1, 1.7] }, { nom: 'Grande ampleur', p: 21, pl: [1.45, 1.85], gr: [1.9, 2.6] }, { nom: 'Catastrophe exceptionnelle', p: 9, pl: [2.1, 2.6], gr: [2.9, 3.8], niv: 4 }];
 const PLANS = [ // afflux massifs : maladies possibles selon ce que l'hôpital sait traiter
   { nom: 'Collision d’autocars', d: 'Un autocar s’est couché sur la départementale.', mal: ['trauma', 'plaie', 'polytrau'], niv: 2 },
   { nom: 'Incendie d’immeuble', d: 'Les pompiers évacuent un immeuble du centre-ville.', mal: ['monox', 'plaie', 'asthmeg'], niv: 2 },
   { nom: 'Coup de chaleur au festival', d: 'Le concert a tourné au malaise collectif.', mal: ['deshy', 'anaph'], niv: 2, sais: 1 },
   { nom: 'Accident sur un chantier', d: 'Un échafaudage s’est effondré.', mal: ['trauma', 'plaie', 'polytrau'], niv: 2 },
   { nom: 'Fuite de gaz dans une école', d: 'Élèves et enseignants sont incommodés.', mal: ['monox', 'asthmeg'], niv: 2 },
-  { nom: 'Carambolage dans le brouillard', d: 'Une vingtaine de véhicules impliqués.', mal: ['trauma', 'polytrau', 'plaie'], niv: 4, gros: 1 },
+  { nom: 'Carambolage dans le brouillard', d: 'Les voitures se sont percutées les unes après les autres.', mal: ['trauma', 'polytrau', 'plaie'], niv: 4, gros: 1 },
   { nom: 'Vague de froid', d: 'Le SAMU transfère des patients fragiles.', mal: ['infarctus', 'avc', 'asthmeg', 'monox'], niv: 4, sais: 3 },
 ];
 
@@ -448,5 +450,5 @@ const effets = (e, t) => { // ce que l'équipement apporte, en clair
   a('tf', x => `Recettes +${pct(x)}`); a('cf', x => `Satisfaction +${x}`); a('pat', x => `Impatience −${pct(x)}`); a('eco', x => `Consommables −${pct(x)}`); a('us', x => `Usure et pannes −${pct(x)}`);
   a('fat', x => `Fatigue de l’équipe −${pct(x)}`); a('rec', x => `Récupération +${pct(x)}`); a('mo', x => `Moral regagné +${pct(x)}`); a('hy', () => 'Protège des infections'); return l;
 };
-R.D = { EQUIP, COUL_EQ, effets, JOUR, MOIS, LARG, PROF, AILES, ENTREE, ZE, ROLES, SPECS, TRAITS, PIECES, CATS, OBJETS, MALADIES, RECHERCHES, NIVEAUX, PLANS, EVENEMENTS, PRENOMS, NOMS, SAISONS, MOISN, MODES };
+R.D = { EQUIP, COUL_EQ, effets, JOUR, MOIS, LARG, PROF, AILES, ENTREE, ZE, ROLES, SPECS, TRAITS, PIECES, CATS, OBJETS, MALADIES, RECHERCHES, NIVEAUX, PLANS, AMPLEURS, EVENEMENTS, PRENOMS, NOMS, SAISONS, MOISN, MODES };
 })(typeof window !== 'undefined' ? window : globalThis);

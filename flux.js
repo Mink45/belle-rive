@@ -74,7 +74,7 @@ const rond = (v, p) => Math.max(p, Math.round(v / p) * p), courant = m => m.r - 
 const ANNUELS = {
   gueris: { t: n => `Guérir ${n} patients`, n: G => rond(G.anRythme('gueris') * 1.08, 10), v: S => S.st.gueris }, urg: { t: n => `Sauver ${n} urgences`, n: G => rond(G.anRythme('urgOk') * 1.05, 5), v: S => S.st.urgOk, si: G => G.nbPieces('sau') },
   etoiles: { t: n => `Gagner ${n} étoiles de service`, n: () => 3, v: (S, G) => G.svTotal(), si: G => G.svTotal() + 3 <= G.svPossibles() }, excedent: { t: n => `Dégager ${n.toLocaleString('fr-FR')} € d’excédent, hors travaux`, n: G => rond(an12(G, courant, 60000) * 1.05, 10000), v: S => S.an ? S.an.ex : 0 },
-  rech: { t: n => `Terminer ${n} recherches`, n: () => 3, v: S => S.rech.faits.length, si: G => G.nbPieces('rech') && Object.keys(D.RECHERCHES).length - G.S.rech.faits.length >= 4 }, projet: { t: n => `Terminer ${n} étapes de grand projet`, n: () => 2, v: S => S.pj.et, si: G => G.pjListe().some(p => p.ok) || G.S.pj.k },
+  rech: { t: n => `Terminer ${n} recherches`, n: () => 3, v: S => S.rech.faits.length, si: G => G.nbPieces('rech') && Object.keys(D.RECHERCHES).length - G.S.rech.faits.length >= 4 }, etudes: { t: n => `Terminer ${n} études cliniques`, n: () => 3, v: S => S.lab.fin, si: G => G.lbOuvert() && G.lbTravail() }, projet: { t: n => `Terminer ${n} étapes de grand projet`, n: () => 2, v: S => S.pj.et, si: G => G.pjListe().some(p => p.ok) || G.S.pj.k },
   plans: { t: n => `Réussir ${n} plans blancs`, n: () => 3, v: S => S.st.plansOk, si: G => G.nbPieces('sau') && G.S.niv > 2 }, satis: { t: n => `Finir l’année avec ${n} % de satisfaction`, n: G => Math.round(borne(G.satisf() + 5, 60, 90)), fin: 1, si: G => G.satisf() < 86, a: G => Math.round(G.satisf()) },
   rapide: { t: n => `Voir rapidement ${n} % des patients sur l’année`, n: G => Math.round(borne(G.fxRapide() + 6, 35, 90)), fin: 1, si: G => G.fxRapide() < 86, a: G => G.S.an && G.S.an.vu[0] ? Math.round(G.S.an.vu[1] / G.S.an.vu[0] * 100) : 0 },
 };
@@ -89,7 +89,7 @@ Object.assign(Jeu.prototype, {
   // --- Affluence ----------------------------------------------------------------------
   fxVague(t = this.S.t) { return this.S.flux.v.find(v => t >= v.deb && t < v.fin) || null; },
   fxJour(j) { if (this.S.niv < 2) return 1; const v = this.fxVague((j + .5) * JOUR); return SEMAINE[j % 7] * (v ? VAGUES[v.k].x : 1); },
-  affluence() { return this.fxJour(Math.floor(this.S.t / JOUR)) * (this.fxAide() === 2 ? .75 : 1); },
+  affluence() { return this.fxJour(Math.floor(this.S.t / JOUR)) * (this.fxAide() === 2 ? .75 : 1) * ((this.fxVague() || {}).lab ? .7 : 1); },
   fxNiveau(x = this.affluence()) { return x >= NIVA[2].a ? 2 : x >= NIVA[1].a ? 1 : 0; },
   fxPrevision(n = 10) { const j = Math.floor(this.S.t / JOUR), l = []; for (let i = 0; i < n; i++) { const v = this.fxVague((j + i + .5) * JOUR), su = v && (i <= ANNONCE || v.dit); l.push({ j: j + i, x: su || !v ? this.fxJour(j + i) : this.fxJour(j + i) / VAGUES[v.k].x, v: su ? v.k : null }); } return l; }, // une vague n'apparaît qu'une fois annoncée
   fxAnnoncee() { return this.S.flux.v.find(v => v.dit && v.deb > this.S.t) || null; },
@@ -180,7 +180,7 @@ Object.assign(Jeu.prototype, {
   svActe(p, r) { if (!SV[r.t] || r.t === 'accueil') return; const w = p.w && p.w[p.w.length - 1], d = w && w[0] === r.t ? w[1] : 0; this.fxVoir(d); this.svGagner(r.t, borne(1 - .9 * (d - VITE) / (LENT - VITE), .1, 1)); },
   svGueri(p) { const v = new Set(); for (const [t] of p.w || []) if (SV[t] && t !== 'accueil') v.add(SV[t]); for (const k of v) this.svGagner(SERVICES[k].t[SERVICES[k].t.length - 1], .5); },
   svSemer(niv) { for (const k of this.svActifs()) { const e = borne(niv - 3, 0, 3); if (e) this.S.serv[k] = Math.max(this.svPts(k), SERVICES[k].n * PALIERS[e - 1]); } }, // hôpitaux de la carrière : des services déjà reconnus
-  svBonus(t, x) { const k = SV[t]; if (!k) return 0; const e = this.svEt(k); let b = x === 'q' ? .006 * e : e > 4 ? .06 : 0; for (const f of this.S.pj.fini) { const q = PROJETS[f] && PROJETS[f].ef; if (q && q.s && q.s.includes(k)) b += q[x] || 0; } return b; },
+  svBonus(t, x) { const k = SV[t]; if (!k) return 0; const e = this.svEt(k); let b = x === 'q' ? .006 * e : e > 4 ? .06 : 0; b += this.lbBonus(t, x); for (const f of this.S.pj.fini) { const q = PROJETS[f] && PROJETS[f].ef; if (q && q.s && q.s.includes(k)) b += q[x] || 0; } return b; },
 
   // --- Grands projets ----------------------------------------------------------------------
   pjEffet(x) { return this.S.pj.fini.reduce((n, k) => n + (PROJETS[k] && PROJETS[k].ef[x] || 0), 0); },

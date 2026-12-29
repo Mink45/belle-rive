@@ -1,5 +1,5 @@
 // Règles des flux et du mérite : affluence, salles, personnel libre, étoiles, prix, projets, année. node essais/flux.js [partie.json]
-for (const f of ['donnees', 'plans', 'moteur', 'flux', 'parcours', 'smur', 'critique', 'carriere']) require('../' + f + '.js');
+for (const f of ['donnees', 'plans', 'moteur', 'flux', 'parcours', 'labo', 'smur', 'critique', 'carriere']) require('../' + f + '.js');
 const { MOIS, JOUR, PIECES, EQUIP } = D, fs = require('fs'), nom = process.argv[2]; let ko = 0; const dit = (ok, t) => { console.log(ok ? 'ok ' : 'KO ', t); if (!ok) ko++; };
 const neuf = (q = 'chu') => { const G = nom ? new MOTEUR.Jeu(JSON.parse(fs.readFileSync(nom, 'utf8'))) : CARRIERE.ouvrir(q); G.S.scen = null; G.S.cash = 5e5; G.S.crit.auto = true; return G; };
 const pas = (G, s, f) => { for (let i = 0; i < s * 10; i++) { if (G.S.att) G.repondre(G.S.att.type === 'crit' ? 1 : 0); G.pas(.1); if (f) f(); } };

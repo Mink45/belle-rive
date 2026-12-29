@@ -1,5 +1,5 @@
 // Règles du parcours des patients : node essais/parcours.js partie.json
-require('../donnees.js'); require('../plans.js'); require('../moteur.js'); require('../flux.js'); require('../parcours.js'); require('../smur.js'); require('../critique.js'); require('../carriere.js');
+require('../donnees.js'); require('../plans.js'); require('../moteur.js'); require('../flux.js'); require('../parcours.js'); require('../labo.js'); require('../smur.js'); require('../critique.js'); require('../carriere.js');
 const { MALADIES, PIECES, JOUR } = D, fs = require('fs'), src = fs.readFileSync(process.argv[2], 'utf8'); let ko = 0; const dit = (ok, t) => { console.log(ok ? 'ok ' : 'KO ', t); if (!ok) ko++; };
 const neuf = () => { const S = JSON.parse(src); Object.assign(S, { att: null, plan: null, crit: { id: 0, proch: 1e12, auto: true, hist: [] } }); const G = new MOTEUR.Jeu(S); S.flux.v = [{ k: 'pont', deb: 1e9, fin: 2e9 }, { k: 'pont', deb: 3e9, fin: 4e9 }]; return G; };
 const av = (G, j, f) => { for (let i = 0; i < j * JOUR * 10; i++) { if (G.S.att) G.repondre(1); G.S.cash = 2e6; G.pas(.1); if (f && f()) return true; } return false; };

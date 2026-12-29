@@ -27,17 +27,17 @@ const ACCIDENT = { trauma: .9, plaie: .7, polytrau: 1, anaph: .35, deshy: .3, as
 // Structures voisines : elles nous confient les patients qu'elles ne peuvent pas soigner (l : lieu), ou reçoivent ceux que nous ne pouvons pas soigner.
 const SOURCES = [{ nom: 'EHPAD Les Tilleuls', l: 4, vieux: 1 }, { nom: 'Clinique du Port', l: 7 }, { nom: 'Maison de santé de Saint-Aubin', l: 11 }, { nom: 'Centre médical des Crêtes', l: 12 }, { nom: 'Infirmerie de la zone industrielle', l: 6 }, { nom: 'Hôpital local de la Rive sud', l: 8 }, { nom: 'Cabinet médical du Marché', l: 1 }];
 const CIBLES = [{ nom: 'CHU régional', l: 10 }, { nom: 'Clinique du Port', l: 7 }, { nom: 'Hôpital de la Rive sud', l: 8 }];
-// Grandes interventions. sais : saison imposée.
+// Grandes interventions. x : plus ou moins de victimes selon le lieu ; sais : saison imposée.
 const GROS = [
-  { id: 'carambolage', nom: 'Carambolage', l: 10, niv: 3, d: 'Plusieurs véhicules se sont percutés sur l’autoroute.', mal: ['polytrau', 'trauma', 'trauma', 'plaie'] },
-  { id: 'deraille', nom: 'Déraillement', l: 3, niv: 4, d: 'Un train de voyageurs a quitté les rails en entrant en gare.', mal: ['polytrau', 'trauma', 'plaie', 'poignet'] },
-  { id: 'incendie', nom: 'Incendie d’immeuble', l: 0, niv: 3, d: 'Les pompiers évacuent les étages, la fumée gagne la cage d’escalier.', mal: ['monox', 'asthmeg', 'brulure', 'monox'] },
-  { id: 'explosion', nom: 'Explosion en usine', l: 6, niv: 4, d: 'Une cuve a explosé dans un atelier.', mal: ['polytrau', 'brulure', 'plaie', 'trauma'] },
-  { id: 'avalanche', nom: 'Avalanche', l: 12, niv: 3, sais: 3, d: 'Des skieurs sont pris sous la neige. La route du col est difficile.', mal: ['polytrau', 'trauma', 'tibia', 'asthmeg'] },
-  { id: 'gradins', nom: 'Effondrement de gradins', l: 5, niv: 3, d: 'Une tribune a cédé pendant un tournoi au lycée.', mal: ['trauma', 'plaie', 'poignet', 'tibia', 'polytrau'] },
-  { id: 'naufrage', nom: 'Accident de bateau', l: 7, niv: 3, d: 'Une vedette de croisière a heurté la digue du port.', mal: ['trauma', 'asthmeg', 'plaie', 'pneumo'] },
-  { id: 'feu', nom: 'Feu de forêt', l: 9, niv: 3, sais: 1, d: 'Des campeurs sont encerclés par les fumées.', mal: ['monox', 'asthmeg', 'brulure', 'deshy'] },
-  { id: 'canicule', nom: 'Malaises en plein concert', l: 1, niv: 3, sais: 1, d: 'La chaleur a fait tomber plusieurs personnes dans la foule.', mal: ['deshy', 'deshy', 'anaph', 'entorse'] },
+  { id: 'carambolage', x: 1.1, nom: 'Carambolage', l: 10, niv: 3, d: 'Plusieurs véhicules se sont percutés sur l’autoroute.', mal: ['polytrau', 'trauma', 'trauma', 'plaie'] },
+  { id: 'deraille', x: 1.25, nom: 'Déraillement', l: 3, niv: 4, d: 'Un train de voyageurs a quitté les rails en entrant en gare.', mal: ['polytrau', 'trauma', 'plaie', 'poignet'] },
+  { id: 'incendie', x: 1, nom: 'Incendie d’immeuble', l: 0, niv: 3, d: 'Les pompiers évacuent les étages, la fumée gagne la cage d’escalier.', mal: ['monox', 'asthmeg', 'brulure', 'monox'] },
+  { id: 'explosion', x: 1.1, nom: 'Explosion en usine', l: 6, niv: 4, d: 'Une cuve a explosé dans un atelier.', mal: ['polytrau', 'brulure', 'plaie', 'trauma'] },
+  { id: 'avalanche', x: .7, nom: 'Avalanche', l: 12, niv: 3, sais: 3, d: 'Des skieurs sont pris sous la neige. La route du col est difficile.', mal: ['polytrau', 'trauma', 'tibia', 'asthmeg'] },
+  { id: 'gradins', x: 1.2, nom: 'Effondrement de gradins', l: 5, niv: 3, d: 'Une tribune a cédé pendant un tournoi au lycée.', mal: ['trauma', 'plaie', 'poignet', 'tibia', 'polytrau'] },
+  { id: 'naufrage', x: .9, nom: 'Accident de bateau', l: 7, niv: 3, d: 'Une vedette de croisière a heurté la digue du port.', mal: ['trauma', 'asthmeg', 'plaie', 'pneumo'] },
+  { id: 'feu', x: .85, nom: 'Feu de forêt', l: 9, niv: 3, sais: 1, d: 'Des campeurs sont encerclés par les fumées.', mal: ['monox', 'asthmeg', 'brulure', 'deshy'] },
+  { id: 'canicule', x: 1.3, nom: 'Malaises en plein concert', l: 1, niv: 3, sais: 1, d: 'La chaleur a fait tomber plusieurs personnes dans la foule.', mal: ['deshy', 'deshy', 'anaph', 'entorse'] },
 ];
 // v : vitesse. soin : qualité des soins à bord. mois : équipage. niv : certification requise. ne : équipements possibles. cap : patients. f : part payée en plus.
 // transp : transferts et cas sérieux seulement. tt : à l'aise sur les routes difficiles. ped : parfait pour les enfants et les naissances. ifr : vole dans le brouillard.
@@ -225,7 +225,7 @@ Object.assign(Jeu.prototype, {
       if ((q.w1 -= f * 3.1 * n ** .7 * (.8 + .04 * S.niv) * (this.fait('samu') ? 1.1 : 1)) < 0) { q.w1 = alea(.55, 1.45); if (place && q.app.filter(a => a.k === 'prim').length < 4 && !(q.gros && Math.random() < .6)) this.appel(); }
       if ((q.w2 -= f * 1.25 * n ** .6) < 0) { q.w2 = alea(.6, 1.4); if (place && !q.gros && q.app.filter(a => a.k === 'sec').length < 2) this.appelSecondaire(); }
       if ((q.w3 -= dt / MOIS * .75) < 0 && q.ry.k < 2 && !q.gros) { q.w3 = alea(.7, 1.4); this.missionSpeciale(); }
-      if (S.t > q.prochG && q.veh.length > 1 && !q.gros && !S.plan && !S.att) { q.prochG = S.t + alea(2.2, 3.6) * MOIS; if (!this.saturees()) this.proposerGros(); }
+      if (S.t > q.prochG && q.veh.length > 1 && !q.gros && !S.plan && !S.att) { q.prochG = S.t + alea(1.6, 3.4) * MOIS; if (!this.saturees()) this.proposerGros(); }
     }
     for (const a of q.app) if (a.k === 'prim' || (a.k === 'sec' && MALADIES[a.m].urg)) a.s = Math.max(14, a.s - MALADIES[a.m].grav * md * (a.k === 'prim' ? .42 : .12) * dt);
     if (q.app.some(a => S.t > a.exp)) { const l = q.app.filter(a => S.t > a.exp); q.app = q.app.filter(a => S.t <= a.exp); for (const a of l) { if (a.k === 'sort') this.finSortant(a, false); else if (a.k === 'prim') { q.st.rates++; if (q.veh.some(v => this.libre(v) && this.apte(v, a))) this.rep(-.3); } this.emet('rate', a); } }
@@ -326,12 +326,12 @@ Object.assign(Jeu.prototype, {
   // --- Grandes interventions -------------------------------------------------------
   proposerGros(id0) {
     const S = this.S, q = S.smur, s = this.saison(), ok = k => this.connue(k) && MALADIES[k].niv <= S.niv && MALADIES[k].soin.every(t => this.nbPieces(t)), l = GROS.filter(g => (id0 ? g.id === id0 : g.niv <= S.niv && (g.sais === undefined || g.sais === s) && g.id !== q.dernier) && g.mal.filter(ok).length > 1 && !q.veh.some(v => v.c && v.c.l === g.l)); if (!l.length) return false;
-    const g = pris(l), cap = q.veh.reduce((t, v) => t + this.modele(v).cap, 0), n = Math.round(borne(cap * 2.5 + alea(0, 2), 5, 20)), mal = g.mal.filter(ok); q.dernier = g.id;
-    S.att = { type: 'gros', id: g.id, n, mal: Array.from({ length: n }, () => pris(mal)), prime: Math.round((900 + S.niv * 200) * n / 100) * 100 }; this.emet('attente', S.att); return true;
+    const g = pris(l), cap = q.veh.reduce((t, v) => t + this.modele(v).cap, 0), amp = this.ampleur(q), n = Math.round(borne(Math.min(cap, 12) * alea(...D.AMPLEURS[amp].gr) * g.x, 4 + amp, 40)), mal = g.mal.filter(ok); q.dernier = g.id;
+    S.att = { type: 'gros', id: g.id, amp, n, tours: n / cap, mal: this.victimes(mal, n), prime: Math.round((900 + S.niv * 200) * n / 100) * 100 }; this.emet('attente', S.att); return true;
   },
   lancerGros(A) {
     const S = this.S, q = S.smur, g = GROS.find(g => g.id === A.id); q.app = q.app.filter(a => a.l !== g.l || (a.k === 'sort' && (this.finSortant(a, false), false)));
-    q.gros = { id: g.id, nom: g.nom, l: g.l, n: A.n, prime: A.prime, t0: S.t, fin: S.t + 98 + A.n * 2, pma: 0, tout: 0, vic: A.mal.map(m => { const M = MALADIES[m], g = M.grav >= .65 || (M.grav >= .35 && Math.random() < .3) ? 'r' : M.grav >= .35 ? 'o' : 'v'; return { id: this.nid(), m, g, s: g === 'r' ? alea(48, 64) : g === 'o' ? alea(58, 76) : alea(74, 92), e: 'attend', vic: 1, age: Math.floor(alea(9, 76)), f: Math.random() < .5 }; }) };
+    q.gros = { id: g.id, nom: g.nom, l: g.l, n: A.n, prime: A.prime, t0: S.t, fin: S.t + 98 + A.n * 2 + Math.max(0, (A.tours || 0) - 2.4) * 45, pma: 0, tout: 0, vic: A.mal.map(m => { const M = MALADIES[m], g = M.grav >= .65 || (M.grav >= .35 && Math.random() < .3) ? 'r' : M.grav >= .35 ? 'o' : 'v'; return { id: this.nid(), m, g, s: g === 'r' ? alea(48, 64) : g === 'o' ? alea(58, 76) : alea(74, 92), e: 'attend', vic: 1, age: Math.floor(alea(9, 76)), f: Math.random() < .5 }; }) };
     this.emet('sirene');
   },
   victimesPour(v) { const g = this.S.smur.gros; if (!g) return []; return g.vic.filter(x => x.e === 'attend' && !(this.modele(v).transp && x.g === 'r')).sort((a, b) => a.s / { r: 1, o: .55, v: .25 }[a.g] - b.s / { r: 1, o: .55, v: .25 }[b.g]); }, // la plus pressée d'abord

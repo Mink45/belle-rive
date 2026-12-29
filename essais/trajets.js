@@ -1,5 +1,5 @@
 // La file d'une pièce ne compte que les patients arrivés, et un poste n'est pas bloqué par quelqu'un qui est encore loin. node essais/trajets.js partie.json|poste
-for (const f of ['donnees', 'plans', 'moteur', 'flux', 'parcours', 'smur', 'critique', 'carriere']) require('../' + f + '.js'); const fs = require('fs'), a = process.argv[2];
+for (const f of ['donnees', 'plans', 'moteur', 'flux', 'parcours', 'labo', 'smur', 'critique', 'carriere']) require('../' + f + '.js'); const fs = require('fs'), a = process.argv[2];
 const G = CARRIERE.PAR[a] ? CARRIERE.ouvrir(a) : new MOTEUR.Jeu(JSON.parse(fs.readFileSync(a, 'utf8'))), S = G.S; let faux = 0, loin = 0, n = 0, vus = new Map(), file = 0, chemin = 0, k = 0; const pr = G.prendre.bind(G);
 G.prendre = function (p, r, i) { if (!p.role && p.e === 'entre' && r.t === 'accueil') { n++; const q = G.lay.get(r.id).postes[i]; if (p.ch.length && Math.hypot(p.x - q.x, p.z - q.z) > 6) loin++; } return pr(p, r, i); };
 for (let i = 0; i < 7200; i++) { if (S.att) G.repondre(1); S.cash = 1e6; G.pas(.1); if (i % 20) continue; for (const e of G.attentes()) { if (e.q > e.p.q.length || e.ch < 0) faux++; if (e.p.t === 'accueil') { file += e.q; chemin += e.ch; k++; } } for (const p of S.pat) if (p.e === 'file' && !p.da && !p.ch.length) { if (vus.get(p.id) === p.pi) faux++; vus.set(p.id, p.pi); } else vus.delete(p.id); }

@@ -47,7 +47,7 @@ R.PANPARC = o => {
     const fait = pa.map(t => { const n = vus[t] = (vus[t] || 0) + 1, d = PIECES[t].cat === 'diag' && dx.find(a => a[0] === t); return `<span class="f${d ? ' r' + (d[1] + 1) : ''}">${ico(d ? RES[d[1]][1] : t)}${t === 'consult' && n > 1 ? 'Résultats' : t === 'sau' && n > 1 ? 'Retour aux urgences' : PIECES[t].nom}${d ? ', ' + RES[d[1]][0] : ''}</span>`; });
     const enc = ici && !fini && ici.t !== 'accueil' ? `<span class="c">${ico(ici.t)}${p.wr && ici.t === 'consult' ? 'Résultats' : PIECES[ici.t].nom}</span>` : '', suite = (su || p.et) && !fini ? M.soin.slice(p.et).filter((t, i) => !(i === 0 && ici && ici.t === t)).map(t => `<span>${ico(t)}${PIECES[t].nom}</span>`) : [];
     const mot = su || fini ? M.txt : p.cert > 0 ? `On soupçonne : ${pistes(p).replace(/^./, c => c.toLowerCase())}.${p.wr ? ' Le médecin doit lire les résultats.' : ''}` : 'Pas encore vu par un médecin.';
-    return `<h3>${titre}</h3><p>${mot}</p>${p.yo ? `<p class="pc-al">${ico('coeur')}Son état s’est aggravé. Il faut le stabiliser avant de continuer.</p>` : p.frag && p.stab && !fini ? `<p class="pc-al">${ico('coeur')}Stabilisé, mais encore fragile.</p>` : ''}<div class="etapes">${fait.join('')}${enc}${suite.join('')}</div>`;
+    return `<h3>${titre}</h3><p>${mot}</p>${p.yo ? `<p class="pc-al">${ico('coeur')}Son état s’est aggravé. Il faut le stabiliser avant de continuer.</p>` : p.frag && p.stab && !fini ? `<p class="pc-al">${ico('coeur')}Stabilisé, mais encore fragile.</p>` : ''}<div class="etapes">${fait.join('')}${enc}${suite.join('')}</div>${su && !fini ? o.LB.inclus(p) : ''}`;
   }
 
   const F = {

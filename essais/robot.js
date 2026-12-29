@@ -1,5 +1,5 @@
 // Un joueur automatique, pour régler l'équilibre : node essais/robot.js [mode] [mois] [parties]. SCEN=cabinet joue un poste de la carrière, PARTIE=p.json reprend une partie, DUREE=50 s'arrête au bout de 50 secondes, SAUVE=p.json garde la partie.
-require('../donnees.js'); require('../plans.js'); require('../moteur.js'); require('../flux.js'); require('../parcours.js'); require('../smur.js'); require('../critique.js'); require('../carriere.js');
+require('../donnees.js'); require('../plans.js'); require('../moteur.js'); require('../flux.js'); require('../parcours.js'); require('../labo.js'); require('../smur.js'); require('../critique.js'); require('../carriere.js');
 const { PIECES, RECHERCHES, AILES, OBJETS, MOIS } = D;
 const mode = process.argv[2] || 'normal', mois = +process.argv[3] || 36, parties = +process.argv[4] || 1, bavard = parties === 1;
 function placer(G, t, gw, gd) {
@@ -26,7 +26,7 @@ function jouer() {
     if (S.att) { if (S.att.type === 'faillite') { J.faillite = (S.t / MOIS).toFixed(1); break; } G.repondre(S.att.type === 'crit' ? 1 : S.att.type === 'plan' ? 0 : Math.random() < .5 ? 0 : 1); }
     G.pas(.1); J.pire = Math.min(J.pire, S.cash); J.max = Math.max(J.max || 0, S.pat.length); if ((tb -= .1) > 0) continue; tb = 5;
     const marge = G.masse() * .9 + G.entretien() + G.admin(), benef = SC && S.fin.hist.length ? S.fin.hist.at(-1).r - S.fin.hist.at(-1).d + (S.fin.hist.at(-1).det.d.travaux || 0) : 1, du = S.niv < (SC ? 5 : 3) ? 0 : Object.values(G.prevision()).reduce((t, o) => t + Object.values(o).reduce((a, b) => a + b, 0), 0), ok = v => S.cash - v > du * 1.05 && S.cash - v > marge * (S.niv > 1 ? 1 : .3) * (!SC || S.niv < 3 ? 1 : benef < 0 ? 2.2 : 1.5);
-    if (!S.rech.cours) { const l = Object.keys(RECHERCHES).filter(k => G.rechOk(k)).sort((a, b) => RECHERCHES[a].cout * (SC === 'institut' && /onco|prec/.test(a) ? .1 : 1) - RECHERCHES[b].cout * (SC === 'institut' && /onco|prec/.test(b) ? .1 : 1)); if (l.length && G.nbPieces('rech')) G.lancer(l[0]); }
+    if (G.lbOuvert()) S.lab.auto = 1; if (!S.rech.cours) { const l = Object.keys(RECHERCHES).filter(k => G.rechOk(k)).sort((a, b) => RECHERCHES[a].cout * (SC === 'institut' && /onco|prec/.test(a) ? .1 : 1) - RECHERCHES[b].cout * (SC === 'institut' && /onco|prec/.test(b) ? .1 : 1)); if (l.length && G.nbPieces('rech')) G.lancer(l[0]); }
     // bâtir ce qui manque
     const veut = ['wc', 'repos', 'labo', 'radio', 'platre', 'rech', 'sau', 'hospi', 'cardio', 'psy', 'echo', 'bloc', 'kine', 'scan', 'mater', 'dialyse', 'cafe', 'form', 'cathe', 'rea', 'irm', 'onco', 'medint'].sort((a, b) => SC === 'institut' ? (b === 'onco') - (a === 'onco') : 0).filter(t => G.debloque(t) && !G.nbPieces(t));
     if (S.st.gueris > 5 && nb('tec') < 1 + Math.floor(S.pieces.length / 9) && ok(2000)) embaucher(G, 'tec');
