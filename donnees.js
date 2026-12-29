@@ -56,6 +56,7 @@ const PIECES = {
   platre: { nom: 'Orthopédie', cat: 'soin', prix: 7000, min: [3, 3], max: [6, 5], t: 9, tarif: 460, staff: [{ r: 'inf', par: 2 }], niv: 2, coul: 0xc9924a, d: 'Réduction des fractures, plâtres et attelles.' },
   sau: { nom: 'Urgences', cat: 'base', prix: 15000, min: [5, 4], max: [11, 5], t: 8, tarif: 480, staff: [{ r: 'med', aide: 'urg', par: 4 }, { r: 'inf', par: 3 }], niv: 2, coul: 0xd94f45, d: 'Stabilise les cas graves. Sa construction ouvre l’accès aux ambulances et aux plans blancs.' },
   hospi: { nom: 'Hospitalisation', cat: 'soin', prix: 10000, min: [4, 3], max: [12, 5], t: 24, tarif: 950, staff: [{ r: 'inf', par: 4 }], niv: 2, coul: 0x4f9fb5, d: 'Lits de surveillance et de traitement. Une grande chambre soigne plus de monde à la fois.' },
+  medint: { nom: 'Médecine interne', cat: 'soin', prix: 26000, min: [4, 3], max: [10, 5], t: 14, tarif: 780, staff: [{ r: 'med', par: 5 }, { r: 'inf', par: 4 }], niv: 3, coul: 0x5f8f86, d: 'Pour les patients à suivre de près ou difficiles à diagnostiquer. Plusieurs examens sont faits au lit en une seule fois, sans retour en consultation.' },
   rech: { nom: 'Recherche', cat: 'serv', prix: 14000, min: [4, 4], max: [8, 5], t: 0, tarif: 0, staff: [{ r: 'med', spec: 'rch', par: 1 }], niv: 2, coul: 0x5b55b5, d: 'Les chercheurs mettent au point de nouveaux protocoles et équipements.' },
   form: { nom: 'Formation', cat: 'serv', prix: 9000, min: [4, 4], max: [6, 5], t: 0, tarif: 0, staff: [], niv: 3, coul: 0x9a7d45, d: 'Fait progresser le personnel et permet d’acquérir une spécialité.' },
   cafe: { nom: 'Cafétéria', cat: 'serv', prix: 7500, min: [4, 4], max: [8, 6], t: 7, tarif: 22, staff: [], niv: 3, coul: 0xb5694a, repas: 9, d: 'Les patients y passent quand l’attente est longue ou avant de rentrer, le personnel y reprend des forces. Plus elle est grande, plus elle a de places.' },
@@ -316,6 +317,12 @@ const EQUIP = {
     diag: ['Diagnostic au lit', 'echo', 'ecran', [['Échographe portable', .16, 1, { q: .04 }], ['Analyse de sang en 5 minutes', .29, 2, { q: .05, v: .1 }]]],
     brancard: ['Brancards', 'hospi', 'rail', [['Brancards électriques', .11, 1, { v: .07, fat: .25 }], ['Brancards radiotransparents', .24, 2, { v: .17, fat: .25 }]]],
     tri: ['Tri et suivi', 'patients', 'ecran', [['Tableau de tri', .06, 1, { v: .06 }], ['Écrans de suivi des urgences', .19, 2, { v: .11, cf: 4 }]]],
+  },
+  medint: {
+    lits: ['Lits', 'hospi', 'boite', [['Lits électriques', .1, 1, { cf: 3, fat: .2 }], ['Lits connectés', .24, 2, { v: .08, cf: 4, fat: .25 }]]],
+    dossier: ['Dossier partagé', 'patients', 'ecran', [['Réunion de service sur écran', .09, 1, { q: .03 }], ['Avis de spécialistes à distance', .24, 2, { q: .04, v: .08 }], ['Aide au diagnostic', .4, 3, { q: .05, v: .15 }]]],
+    chevet: ['Examens au lit', 'echo', 'bras', [['Analyses au lit du patient', .13, 1, { v: .08 }], ['Échographe de poche', .22, 2, { v: .13, tf: .06 }]]],
+    sejour: ['Séjour', 'coeur', 'rail', [['Télévision et wifi', .07, 1, { cf: 4 }], ['Coin des familles', .15, 2, { cf: 7, tf: .04 }]]],
   },
   hospi: {
     lits: ['Lits', 'hospi', 'boite', [['Lits électriques', .12, 1, { cf: 3, fat: .2 }], ['Matelas anti-escarres', .21, 1, { q: .035, cf: 3 }], ['Lits connectés', .44, 3, { q: .04, v: .11, fat: .3 }]]],

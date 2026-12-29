@@ -42,7 +42,7 @@ const BUDGETS = [0, 3000, 8000, 20000], CADRE = { niv: 3, prime: 6000, sal: n =>
 // --- Étoiles : chaque service progresse en soignant vite et bien. n : points de la cinquième étoile
 const SERVICES = {
   consult: { nom: 'Accueil et consultations', ic: 'consult', coul: 0x3f8fc4, t: ['accueil', 'consult'], n: 6500 }, soins: { nom: 'Soins courants', ic: 'soins', coul: 0x3aa76d, t: ['pharma', 'soins', 'psy', 'kine'], n: 4800 },
-  exam: { nom: 'Examens et imagerie', ic: 'radio', coul: 0x7560ac, t: ['labo', 'radio', 'echo', 'scan', 'irm'], n: 2900 }, hospi: { nom: 'Hospitalisation', ic: 'hospi', coul: 0x2f8f8a, t: ['hospi', 'dialyse'], n: 1700 },
+  exam: { nom: 'Examens et imagerie', ic: 'radio', coul: 0x7560ac, t: ['labo', 'radio', 'echo', 'scan', 'irm'], n: 2900 }, hospi: { nom: 'Hospitalisation', ic: 'hospi', coul: 0x2f8f8a, t: ['hospi', 'dialyse', 'medint'], n: 1700 },
   chir: { nom: 'Chirurgie et plâtres', ic: 'bloc', coul: 0x2c7a6b, t: ['bloc', 'platre'], n: 1100 }, urg: { nom: 'Urgences et réanimation', ic: 'sau', coul: 0xc93a2b, t: ['sau', 'rea'], n: 1000 },
   coeur: { nom: 'Cardiologie', ic: 'cardio', coul: 0xc4506a, t: ['cardio', 'cathe'], n: 480 }, mere: { nom: 'Maternité', ic: 'mater', coul: 0xd98aa5, t: ['mater'], n: 280 }, onco: { nom: 'Cancérologie', ic: 'onco', coul: 0x9a6bb0, t: ['onco'], n: 260 },
 };

@@ -1,5 +1,5 @@
 // Un joueur automatique, pour régler l'équilibre : node essais/robot.js [mode] [mois] [parties]. SCEN=cabinet joue un poste de la carrière, PARTIE=p.json reprend une partie, DUREE=50 s'arrête au bout de 50 secondes, SAUVE=p.json garde la partie.
-require('../donnees.js'); require('../plans.js'); require('../moteur.js'); require('../flux.js'); require('../smur.js'); require('../critique.js'); require('../carriere.js');
+require('../donnees.js'); require('../plans.js'); require('../moteur.js'); require('../flux.js'); require('../parcours.js'); require('../smur.js'); require('../critique.js'); require('../carriere.js');
 const { PIECES, RECHERCHES, AILES, OBJETS, MOIS } = D;
 const mode = process.argv[2] || 'normal', mois = +process.argv[3] || 36, parties = +process.argv[4] || 1, bavard = parties === 1;
 function placer(G, t, gw, gd) {
@@ -28,11 +28,11 @@ function jouer() {
     const marge = G.masse() * .9 + G.entretien() + G.admin(), benef = SC && S.fin.hist.length ? S.fin.hist.at(-1).r - S.fin.hist.at(-1).d + (S.fin.hist.at(-1).det.d.travaux || 0) : 1, du = S.niv < (SC ? 5 : 3) ? 0 : Object.values(G.prevision()).reduce((t, o) => t + Object.values(o).reduce((a, b) => a + b, 0), 0), ok = v => S.cash - v > du * 1.05 && S.cash - v > marge * (S.niv > 1 ? 1 : .3) * (!SC || S.niv < 3 ? 1 : benef < 0 ? 2.2 : 1.5);
     if (!S.rech.cours) { const l = Object.keys(RECHERCHES).filter(k => G.rechOk(k)).sort((a, b) => RECHERCHES[a].cout * (SC === 'institut' && /onco|prec/.test(a) ? .1 : 1) - RECHERCHES[b].cout * (SC === 'institut' && /onco|prec/.test(b) ? .1 : 1)); if (l.length && G.nbPieces('rech')) G.lancer(l[0]); }
     // bâtir ce qui manque
-    const veut = ['wc', 'repos', 'labo', 'radio', 'platre', 'rech', 'sau', 'hospi', 'cardio', 'psy', 'echo', 'bloc', 'kine', 'scan', 'mater', 'dialyse', 'cafe', 'form', 'cathe', 'rea', 'irm', 'onco'].sort((a, b) => SC === 'institut' ? (b === 'onco') - (a === 'onco') : 0).filter(t => G.debloque(t) && !G.nbPieces(t));
+    const veut = ['wc', 'repos', 'labo', 'radio', 'platre', 'rech', 'sau', 'hospi', 'cardio', 'psy', 'echo', 'bloc', 'kine', 'scan', 'mater', 'dialyse', 'cafe', 'form', 'cathe', 'rea', 'irm', 'onco', 'medint'].sort((a, b) => SC === 'institut' ? (b === 'onco') - (a === 'onco') : 0).filter(t => G.debloque(t) && !G.nbPieces(t));
     if (S.st.gueris > 5 && nb('tec') < 1 + Math.floor(S.pieces.length / 9) && ok(2000)) embaucher(G, 'tec');
     let fait = false;
     const qc = S.pieces.filter(p => p.t === 'consult'), qn = qc.reduce((n, p) => n + p.q.length, 0); if (qn > 9 * qc.length && nb('med') > qc.length - 1 && S.cash > 9000 + G.masse() && qc.length < 1 + S.st.gueris / 60 && qc.length < 8) { if (placer(G, 'consult')) { embaucher(G, 'med'); fait = true; } else plein++; }
-    if (!fait) for (const t of veut) { if (S.t < T00 + 1.2 * MOIS * !SC && !['wc', 'repos'].includes(t)) continue; if (!ok(PIECES[t].prix * 1.2 + 3000)) break; const P = PIECES[t]; if (placer(G, t, P.min[0] + (['hospi', 'sau', 'rea', 'dialyse', 'onco', 'mater', 'rech'].includes(t) ? 2 : 0), P.min[1])) { fait = true; break; } plein++; }
+    if (!fait) for (const t of veut) { if (S.t < T00 + 1.2 * MOIS * !SC && !['wc', 'repos'].includes(t)) continue; if (!ok(PIECES[t].prix * 1.2 + 3000)) break; const P = PIECES[t]; if (placer(G, t, P.min[0] + (['hospi', 'sau', 'rea', 'dialyse', 'onco', 'mater', 'rech', 'medint'].includes(t) ? 2 : 0), P.min[1])) { fait = true; break; } plein++; }
     const sat = S.pieces.map(r => [r.q.length / G.lay.get(r.id).n, r]).filter(a => a[0] > 7 && a[1].t !== 'rech' && a[1].t !== 'consult' && !(SC && a[1].t === 'accueil' && G.nbPieces('accueil') > 1)).sort((a, b) => b[0] - a[0])[0];
     if (!fait && sat && ok(PIECES[sat[1].t].prix * 1.3 + 4000)) { const tx = sat[1].tx, P = PIECES[sat[1].t]; if (tx > .4) { if (!placer(G, sat[1].t, P.min[0] + 1)) plein++; } }
     if (plein > 3) { const a = AILES.filter(a => G.aileOk(a) && a.niv <= S.niv).sort((a, b) => a.prix - b.prix)[0]; if (a && ok(a.prix)) { G.acheterAile(a.id); plein = 0; } }

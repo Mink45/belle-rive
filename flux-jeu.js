@@ -6,7 +6,7 @@ const JC = ['L', 'M', 'M', 'J', 'V', 'S', 'D'], MODES = [[0, 'Ouverte'], [2, 'Au
 const GAINS = { 2: 'les équipements de niveau 2', 3: 'les pièces de niveau 3', 4: 'les équipements de pointe', 5: 'des tarifs relevés de 6 %' };
 
 R.PANFLUX = o => {
-  const { ico, tuile, eu, court, nb, ech, alerte } = o, S = () => o.G.S, manque = p => S().cash < p, bas = t => PIECES[t].nom.toLowerCase(), pl = (n, a, b) => n + ' ' + (n > 1 ? b || a + 's' : a);
+  const PC = PANPARC(o), { ico, tuile, eu, court, nb, ech, alerte } = o, S = () => o.G.S, manque = p => S().cash < p, bas = t => PIECES[t].nom.toLowerCase(), pl = (n, a, b) => n + ' ' + (n > 1 ? b || a + 's' : a);
   const liste = l => l.join(', ').replace(/, ([^,]*)$/, ' et $1'), dans = n => n < 1 ? 'aujourd’hui' : n < 2 ? 'demain' : `dans ${Math.round(n)} jours`, moisDe = m => m < .95 ? pl(Math.max(1, Math.ceil(m * 30)), 'jour') : m.toFixed(1).replace('.', ',').replace(',0', '') + ' mois';
   const rapide = () => { const F = S().flux; return F.vu[0] || F.vup ? nb(o.G.fxRapide()) + ' %' : '–'; };
   const etoiles = n => `<span class="fx-et" aria-label="${n} étoiles sur 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= n ? 'o' : ''}">${ico('etoile')}</i>`).join('')}</span>`;
@@ -55,11 +55,11 @@ R.PANFLUX = o => {
     return `<p>Que font les personnes qu’aucune salle n’attend ? Elles reviennent toujours dès qu’un patient a besoin d’elles, sauf pendant une formation.</p><div class="duo"><button class="gros s" data-a="tousauto">Tout le monde en automatique</button></div>${role('med')}${role('inf')}${role('acc')}${fo ? `<h3>Budget de formation</h3><p>${F.bud ? `${eu(F.dep)} dépensés ce mois-ci sur ${eu(F.bud)}.` : 'Aucune formation ne sera lancée.'}${G.nbPieces('form') ? '' : ' Il faut une salle de formation.'}</p><div class="choix">${BUDGETS.map(b => `<button data-a="bud:${b}" aria-pressed="${F.bud === b}">${b ? eu(b) + ' par mois' : 'Aucun'}</button>`).join('')}</div>` : ''}<p class="mot">Une affectation fixée sur la fiche d’une personne reste prioritaire. Pendant une vague, personne ne part en formation automatiquement.</p>`;
   }
   const F = {
-    jour: i => { o.vue.x = { ...o.vue.x, j: +i }; }, mode, voir: i => { const p = o.G.id.get(+i); if (!p) return false; o.salle(p); }, cadre: () => { if (!o.G.recruterCadre()) return false; alerte({ type: 'bon', txt: S().flux.cadre.nom + ' rejoint l’hôpital comme cadre de santé' }); }, sur: () => { o.vue.sur = 1; }, fin: () => { o.vue.sur = 0; o.G.renvoyerCadre(); }, tout: m => o.G.fxToutAuto(+m),
+    ...PC.F, jour: i => { o.vue.x = { ...o.vue.x, j: +i }; }, mode, voir: i => { const p = o.G.id.get(+i); if (!p) return false; o.salle(p); }, cadre: () => { if (!o.G.recruterCadre()) return false; alerte({ type: 'bon', txt: S().flux.cadre.nom + ' rejoint l’hôpital comme cadre de santé' }); }, sur: () => { o.vue.sur = 1; }, fin: () => { o.vue.sur = 0; o.G.renvoyerCadre(); }, tout: m => o.G.fxToutAuto(+m),
     seuil: (t, i, d) => o.G.fxSeuil(t, +i, +d), lib: (r, k) => { S().flux.libre[r] = k; }, tousauto: () => { for (const r in S().flux.libre) S().flux.libre[r] = 'auto'; }, bud: b => { S().flux.bud = +b; },
   };
-  const panneau = () => { o.vue.o ||= 'sal'; return { t: 'Tableau des flux', ic: tuile('flux', 0x0b6e69), o: [['sal', 'Salles'], ['lib', 'Personnel libre']], c: o.vue.o === 'lib' ? libres() : salles(), f: F }; };
-  const bandeau = () => { const G = o.G; if (S().niv < 2) return ''; const v = G.fxVague() || G.fxAnnoncee(), V = v && VAGUES[v.k], n = G.fxNiveau(); return `<button class="fx-ban${V && V.coul ? ' v' : ''}" data-a="flux">${ico('flux')}<span><b>${V ? V.nom + (v.deb > S().t ? ' ' + dans((v.deb - S().t) / JOUR) : '') : 'Affluence ' + NIVA[n].nom.toLowerCase()}</b><small>Tableau des flux : salles et personnel libre</small></span></button>`; };
+  const panneau = () => { o.vue.o ||= 'sal'; return { t: 'Tableau des flux', ic: tuile('flux', 0x0b6e69), o: [['sal', 'Salles'], ['par', 'Parcours'], ['org', 'Organisation'], ['lib', 'Personnel libre']], c: o.vue.o === 'lib' ? libres() : o.vue.o === 'par' ? (S().pc.lu = 1, PC.parcours()) : o.vue.o === 'org' ? PC.organisation() : salles(), f: F }; };
+  const bandeau = () => { const G = o.G; if (S().niv < 2) return ''; const v = G.fxVague() || G.fxAnnoncee(), V = v && VAGUES[v.k], n = G.fxNiveau(); return `<button class="fx-ban${V && V.coul ? ' v' : ''}" data-a="flux">${ico('flux')}<span><b>${V ? V.nom + (v.deb > S().t ? ' ' + dans((v.deb - S().t) / JOUR) : '') : 'Affluence ' + NIVA[n].nom.toLowerCase()}</b><small>Tableau des flux : salles, parcours, organisation</small></span></button>`; };
   const fiche = p => { const G = o.G; if (!G.fxGeree(p) || G.fxDe(p.t).length < 2) return ''; return `<h3>Ouverture</h3><div class="fx-salle${p.cl ? ' cl' : ''}"><button data-a="flux"><b>${p.cl ? 'Fermée' : 'Ouverte'}</b><small>${p.cl ? etat(p) : 'Voir le tableau des flux'}</small></button>${choixSalle(p)}</div>`; };
 
   // --- Étoiles des services -------------------------------------------------------------------
@@ -102,6 +102,6 @@ R.PANFLUX = o => {
     G.on('finannee', (a, n) => boite({ ic: 'cal', c: n ? 0x1f8f5f : 0x55727a, t: `Bilan de l’année ${a.n}`, d: `${n ? pl(n, 'objectif atteint', 'objectifs atteints') : 'Aucun objectif atteint'} sur ${a.o.length}.${n === a.o.length ? ` Année parfaite : ${eu(a.prime)} de plus.` : ''} Trois nouveaux objectifs vous attendent.`, o: [{ t: 'Voir les objectifs', p: 1, f: () => o.ouvrir('buts', 'an') }, { t: 'Continuer' }] }));
     G.on('annee', a => { if (a.n === 1) alerte({ type: 'bon', txt: 'Trois objectifs pour l’année, dans Objectifs' }); });
   }
-  return { dialogue, crise, panneau, bandeau, fiche, onglets, buts, FB, mode, verrou, noteEquip, noteNiveau, brancher };
+  return { PC, dialogue, crise, panneau, bandeau, fiche, onglets, buts, FB, mode, verrou, noteEquip, noteNiveau, brancher };
 };
 })(window);

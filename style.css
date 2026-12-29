@@ -171,3 +171,10 @@ body.ouvert #dock,body.ouvert #conseil{left:calc((100% - min(400px,50%))/2)}body
 .fx-note{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fdf4dd;border-radius:12px;padding:8px 12px;margin:4px 0}.fx-note small{font-size:14px;font-weight:550;line-height:1.3}
 .fx-sj{display:block;color:var(--doux);font-size:14px;font-weight:500}
 .puce.clos{background:#7b8f93!important}.puce.clos svg+svg{width:14px;height:14px}
+.pc-bar .p0,.leg .p0{background:#8fb7c4}.pc-bar .p1,.leg .p1{background:#00958a}.pc-bar .p2,.leg .p2{background:#5b55b5}.pc-bar{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;margin:12px 0 8px}.pc-bar i{display:block}
+.kpi.pc-et{grid-template-columns:repeat(3,1fr)}.pc-et .e1{background:#fdf0dc}.pc-et .e2{background:#fde4de}
+.pc-puce{flex:none;border-radius:10px;padding:5px 10px;font-size:14px;font-weight:700;background:#dff0e7;color:#17603f}.pc-puce.e1{background:#fbe6c4;color:#7a4a06}.pc-puce.e2{background:#f9d3ca;color:#8c2416}
+.corps p.pc-al{display:flex;gap:8px;align-items:center;background:#fdf0dc;color:var(--ink);border-radius:12px;padding:8px 12px;margin:8px 0;font-size:15px;font-weight:600}.pc-al svg{width:20px;height:20px;flex:none;color:#b8640f}
+.etapes .r1{background:#fbe6c4}.etapes .r0{background:#e6ebee}.etapes .pc-loin{background:none;box-shadow:inset 0 0 0 1.5px var(--trait);color:var(--doux)}
+.pc-tr{display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-items:center;width:100%;text-align:left;padding:9px 0;border-bottom:1px solid var(--trait)}.pc-tr b{display:block;font-size:15.5px;line-height:1.25}.pc-tr small{color:var(--doux);font-size:14px;font-weight:500}.pc-tr em{font-style:normal;font-size:14px;font-weight:700;color:var(--doux);font-variant-numeric:tabular-nums}.pc-tr div{grid-column:1/-1;height:7px;border-radius:4px;background:var(--gris);overflow:hidden}.pc-tr div i{display:block;height:100%;border-radius:4px;background:#00958a}
+#pose p.pc-pose{color:var(--pet);font-weight:600;margin-top:-6px;min-height:0}

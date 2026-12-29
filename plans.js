@@ -49,6 +49,7 @@ function plan(t, w, d) {
     case 'soins': rangs('brancard', 'chariot', 'lit', .62); break;
     case 'platre': rangs('brancard', 'platrier', 'lit', .62); break;
     case 'sau': rangs('brancard', 'scope', 'lit', .62); for (let i = 1; i < Math.floor(w / 2); i++) it('rideau', 2 * i, 1, 1); break;
+    case 'medint': rangs('lit', 'chevet', 'lit', .6); break;
     case 'hospi': rangs('lit', 'chevet', 'lit', .6); break;
     case 'rea': rangs('litrea', 'respirateur', 'lit', .66); break;
     case 'mater': rangs('lit', 'berceau', 'lit', .6); break;

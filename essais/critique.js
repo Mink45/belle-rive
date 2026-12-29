@@ -1,5 +1,5 @@
 // Issue des cas critiques : node essais/critique.js partie.json [mois] [equipe|joueur] [flotte]
-require('../donnees.js'); require('../plans.js'); require('../moteur.js'); require('../flux.js'); require('../smur.js'); require('../critique.js');
+require('../donnees.js'); require('../plans.js'); require('../moteur.js'); require('../flux.js'); require('../parcours.js'); require('../smur.js'); require('../critique.js');
 const t = require('fs').readFileSync(process.argv[2], 'utf8'), mois = +process.argv[3] || 12, joueur = process.argv[4] === 'joueur', fl = process.argv[5];
 const G = new MOTEUR.Jeu(JSON.parse(t)), S = G.S, r = {}, cs = {}, rep = {}; let nl = 0, d = 0, n = 0; S.att = S.plan = null; S.cash = 1e7; S.crit.proch = S.t + 60;
 if (fl) { S.niv = 6; S.smur = null; if (!G.fait('heliporte')) S.rech.faits.push('heliporte'); G.acheterBase(); for (const k of fl.split('+')) { const h = SMUR.VEHICULES.hel[k]; if (h) G.acheterHeli(); if (!G.acheterVehicule(h ? 'hel' : 'amb', k)) throw Error(k); } S.smur.auto = true; }
